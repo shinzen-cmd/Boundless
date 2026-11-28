@@ -1,0 +1,70 @@
+/** @type {import('tailwindcss').Config} */
+module.exports = {
+  content: [
+    "./App.{js,jsx,ts,tsx}",
+    "./app/**/*.{js,jsx,ts,tsx}",
+    "./components/**/*.{js,jsx,ts,tsx}",
+    "./constants/**/*.{js,jsx,ts,tsx}",
+    "./src/**/*.{js,jsx,ts,tsx}"
+  ],
+  presets: [require("nativewind/preset")],
+  theme: {
+    extend: {
+      colors: {
+        primary: {
+          50: '#FFF5F5',
+          100: '#FED7D7',
+          200: '#FEB2B2',
+          300: '#FFA3A3',
+          400: '#FF8585',
+          500: '#FF6B6B',
+          600: '#E05555',
+          700: '#C53030',
+          800: '#9B2C2C',
+          900: '#742A2A',
+          DEFAULT: '#FF6B6B',
+        },
+        background: {
+          primary: '#FAFAFA',
+          secondary: '#F5F5F5',
+          tertiary: '#FFFFFF',
+          subtle: '#F0F0F0',
+          DEFAULT: '#FAFAFA',
+        },
+        surface: {
+          card: '#FFFFFF',
+          cardElevated: '#FFFFFF',
+          cardHighlight: '#FFF5F5',
+          input: '#F9F9F9',
+          modal: '#FFFFFF',
+          border: '#FED7D7',
+          borderLight: '#FCA5A5',
+          divider: '#FED7D7',
+          DEFAULT: '#FFFFFF',
+        },
+        text: {
+          primary: '#1A1A1A',
+          secondary: '#6B7280',
+          muted: '#9CA3AF',
+          subtle: '#9CA3AF',
+          inverse: '#FAFAFA',
+          accent: '#FF6B6B',
+          DEFAULT: '#1A1A1A',
+        },
+        accent: {
+          coral: '#FF6B6B',
+          deepCoral: '#C53030',
+          blush: '#FFF5F5',
+          roseBorder: '#FED7D7',
+          roseGold: '#E8A598',
+          softPink: '#F8B4D9',
+          champagne: '#F7E7CE',
+          lavender: '#C084FC',
+          gold: '#F59E0B',
+          crimson: '#FF6B6B',
+        },
+      },
+    },
+  },
+  plugins: [],
+}
