@@ -2,7 +2,7 @@
   "expo": {
     "name": "Boundless",
     "slug": "boundless",
-    "version": "1.4.0",
+    "version": "1.5.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "boundless",
@@ -24,7 +24,7 @@
       }
     },
     "android": {
-      "versionCode": 5,
+      "versionCode": 6,
       "googleServicesFile": "./google-services.json",
       "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {

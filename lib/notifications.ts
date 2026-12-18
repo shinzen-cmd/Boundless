@@ -1,12 +1,46 @@
 import { Platform } from 'react-native';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { supabase } from './supabase/client';
+import { parseMessagePayload } from '../utils/messagePayload';
 
 const FALLBACK_EAS_PROJECT_ID = '64db1c43-7bdc-45cf-88b9-217fae12db0d';
 
 const isExpoGo = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
 const isUnsupportedNotifEnv =
   Platform.OS === 'web' || (Platform.OS === 'android' && isExpoGo);
+
+const sessionSyncListeners = new Set<() => void>();
+const recentAlertIds = new Map<string, number>();
+
+export function subscribeToSessionSync(listener: () => void): () => void {
+  sessionSyncListeners.add(listener);
+  return () => {
+    sessionSyncListeners.delete(listener);
+  };
+}
+
+export function notifySessionUpdated(): void {
+  sessionSyncListeners.forEach((cb) => {
+    try {
+      cb();
+    } catch {
+      // ignore listener errors
+    }
+  });
+}
+
+function shouldEmitRealtimeAlert(key: string): boolean {
+  const now = Date.now();
+  const prev = recentAlertIds.get(key);
+  if (prev && now - prev < 5000) return false;
+  recentAlertIds.set(key, now);
+  if (recentAlertIds.size > 100) {
+    for (const [k, ts] of recentAlertIds.entries()) {
+      if (now - ts > 30000) recentAlertIds.delete(k);
+    }
+  }
+  return true;
+}
 
 let Notifications: any = null;
 if (!isUnsupportedNotifEnv) {
@@ -275,8 +309,8 @@ export async function sendNotificationToPartner(
 }
 
 /**
- * Subscribe to live partner pings, shared moments, and sealed letters so mobile
- * users get immediate alerts and widgets refresh even while inside the app.
+ * Subscribe to ALL real-time partner events: messages (text, photos, voice, whispers),
+ * heartbeats, moments, and letters so alerts & widgets fire instantaneously.
  */
 export function subscribeToPartnerRealtimeAlerts(
   userId: string,
@@ -294,11 +328,40 @@ export function subscribeToPartnerRealtimeAlerts(
       {
         event: 'INSERT',
         schema: 'public',
+        table: 'messages',
+        filter: `receiver_id=eq.${userId}`,
+      },
+      (payload) => {
+        const row: any = payload.new || {};
+        if (!shouldEmitRealtimeAlert(`msg:${row.id || Date.now()}`)) return;
+        const parsed = parseMessagePayload(row.text);
+        let title = `Message from ${label}`;
+        let body = 'Open Chat to read.';
+        if (row.image_url) {
+          title = `Photo from ${label}`;
+          body = 'Sent you a photo.';
+        } else if (row.audio_url) {
+          title = `Voice note from ${label}`;
+          body = 'Sent a voice note.';
+        } else if (parsed.isWhisper) {
+          title = `Whisper from ${label}`;
+          body = 'Hold softly in Chat to read.';
+        }
+        triggerLocalAlert(title, body, { type: 'message' });
+      }
+    )
+    .on(
+      'postgres_changes',
+      {
+        event: 'INSERT',
+        schema: 'public',
         table: 'pings',
         filter: `receiver_id=eq.${userId}`,
       },
-      () => {
-        triggerLocalAlert('Heartbeat', `${label} sent you a pulse.`, {
+      (payload) => {
+        const row: any = payload.new || {};
+        if (!shouldEmitRealtimeAlert(`ping:${row.id || Date.now()}`)) return;
+        triggerLocalAlert('Heartbeat', `${label} is thinking of you.`, {
           type: 'ping',
         });
         onWidgetRelevantEvent?.('ping');
@@ -312,8 +375,10 @@ export function subscribeToPartnerRealtimeAlerts(
         table: 'status_posts',
         filter: `user_id=eq.${partnerId}`,
       },
-      () => {
-        triggerLocalAlert('New moment', `${label} shared a new moment.`, {
+      (payload) => {
+        const row: any = payload.new || {};
+        if (!shouldEmitRealtimeAlert(`status:${row.id || Date.now()}`)) return;
+        triggerLocalAlert('New moment', `${label} shared a moment with you.`, {
           type: 'status',
         });
         onWidgetRelevantEvent?.('status');
@@ -327,7 +392,9 @@ export function subscribeToPartnerRealtimeAlerts(
         table: 'love_jar',
         filter: `receiver_id=eq.${userId}`,
       },
-      () => {
+      (payload) => {
+        const row: any = payload.new || {};
+        if (!shouldEmitRealtimeAlert(`letter:${row.id || Date.now()}`)) return;
         triggerLocalAlert(
           'New letter',
           `${label} left a letter for you in Memories.`,

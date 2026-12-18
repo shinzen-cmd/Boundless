@@ -23,6 +23,7 @@ import { getRouteForNotification } from '../utils/notifications';
 import {
   registerForPushNotificationsAsync,
   subscribeToPartnerRealtimeAlerts,
+  subscribeToSessionSync,
 } from '../lib/notifications';
 import { syncWidgetsFromServer } from '../lib/widgets/widgetBridge';
 import { ensureUserIdentityKey } from '../lib/supabase/api';
@@ -34,6 +35,9 @@ import {
 } from '../lib/encryption/storage';
 import { THEME } from '../constants/theme';
 import { Toast } from '../components/ui/Toast';
+import { AppUpdateAndMaintenanceManager } from '../components/AppUpdateAndMaintenanceManager';
+import { SEEN_WHATS_NEW_KEY } from './whats-new';
+import releaseMeta from '../release.json';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -58,13 +62,22 @@ const KEYPAD_ROWS = [
   ['bio', '0', 'del'],
 ];
 
+const UNLOCK_COOLDOWN_MS = 12000;
+const MIN_BACKGROUND_LOCK_MS = 1500;
+
 export default function RootLayout() {
   const { initiate, isReady } = useAuth();
   const notifListener = useRef<any>(null);
   const responseListener = useRef<any>(null);
   const realtimeUnsubRef = useRef<(() => void) | null>(null);
+  const activeRealtimePairRef = useRef<string | null>(null);
+
   const wasBackgroundRef = useRef(false);
+  const backgroundedAtRef = useRef(0);
+  const unlockCooldownUntilRef = useRef(0);
   const authenticatingRef = useRef(false);
+  const lockedRef = useRef(false);
+  const whatsNewCheckedRef = useRef(false);
 
   const [locked, setLocked] = useState(false);
   const [privacyCurtain, setPrivacyCurtain] = useState(false);
@@ -73,6 +86,21 @@ export default function RootLayout() {
   const [showPinPad, setShowPinPad] = useState(false);
   const [pinEntry, setPinEntry] = useState('');
   const [pinError, setPinError] = useState('');
+
+  const updateLockedState = useCallback((next: boolean) => {
+    lockedRef.current = next;
+    setLocked(next);
+  }, []);
+
+  const markUnlocked = useCallback(() => {
+    unlockCooldownUntilRef.current = Date.now() + UNLOCK_COOLDOWN_MS;
+    wasBackgroundRef.current = false;
+    setPrivacyCurtain(false);
+    updateLockedState(false);
+    setShowPinPad(false);
+    setPinEntry('');
+    setPinError('');
+  }, [updateLockedState]);
 
   const promptBiometricUnlock = useCallback(async () => {
     if (Platform.OS === 'web' || authenticatingRef.current) return;
@@ -91,7 +119,7 @@ export default function RootLayout() {
         if (pinOn) {
           setShowPinPad(true);
         } else {
-          setLocked(false);
+          markUnlocked();
         }
         return;
       }
@@ -100,7 +128,7 @@ export default function RootLayout() {
         if (pinOn) {
           setShowPinPad(true);
         } else {
-          setLocked(false);
+          markUnlocked();
         }
         return;
       }
@@ -109,11 +137,9 @@ export default function RootLayout() {
         promptMessage: 'Unlock Boundless',
         fallbackLabel: pinOn ? 'Use App PIN' : 'Use Passcode',
       });
+
       if (res.success) {
-        setLocked(false);
-        setShowPinPad(false);
-        setPinEntry('');
-        setPinError('');
+        markUnlocked();
       } else if (pinOn) {
         setShowPinPad(true);
       }
@@ -122,7 +148,50 @@ export default function RootLayout() {
         setShowPinPad(true);
       }
     } finally {
-      authenticatingRef.current = false;
+      // Clear background bounce flag caused by Android OS biometric modal closing
+      wasBackgroundRef.current = false;
+      setPrivacyCurtain(false);
+      setTimeout(() => {
+        authenticatingRef.current = false;
+      }, 450);
+    }
+  }, [markUnlocked]);
+
+  const syncUserSessionServices = useCallback(async () => {
+    try {
+      const stored = await SecureStore.getItemAsync('couple_app_user').catch(
+        () => null
+      );
+      const parsed = stored ? JSON.parse(stored) : null;
+      const userId = parsed?.id;
+
+      if (userId && userId !== 'demo-user-1') {
+        ensureUserIdentityKey(userId).catch(() => {});
+        await registerForPushNotificationsAsync(userId).catch(() => {});
+
+        const pairKey = parsed?.partner_id
+          ? `${userId}:${parsed.partner_id}`
+          : null;
+
+        if (pairKey && Platform.OS !== 'web' && activeRealtimePairRef.current !== pairKey) {
+          realtimeUnsubRef.current?.();
+          activeRealtimePairRef.current = pairKey;
+          realtimeUnsubRef.current = subscribeToPartnerRealtimeAlerts(
+            userId,
+            parsed.partner_id,
+            parsed.partner_name || 'Partner',
+            () => {
+              syncWidgetsFromServer();
+            }
+          );
+        } else if (!pairKey) {
+          realtimeUnsubRef.current?.();
+          realtimeUnsubRef.current = null;
+          activeRealtimePairRef.current = null;
+        }
+      }
+    } catch {
+      // non-fatal
     }
   }, []);
 
@@ -146,10 +215,7 @@ export default function RootLayout() {
     if (next.length === 6) {
       const ok = await verifyAppPin(next);
       if (ok) {
-        setLocked(false);
-        setShowPinPad(false);
-        setPinEntry('');
-        setPinError('');
+        markUnlocked();
       } else {
         if (Platform.OS !== 'web') {
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(
@@ -172,27 +238,13 @@ export default function RootLayout() {
 
     const bootstrapSecurityAndNotifs = async () => {
       try {
+        await syncUserSessionServices();
+
         const stored = await SecureStore.getItemAsync('couple_app_user').catch(
           () => null
         );
         const parsed = stored ? JSON.parse(stored) : null;
         const userId = parsed?.id;
-
-        if (userId && userId !== 'demo-user-1') {
-          ensureUserIdentityKey(userId).catch(() => {});
-          if (parsed?.partner_id && Platform.OS !== 'web') {
-            realtimeUnsubRef.current?.();
-            realtimeUnsubRef.current = subscribeToPartnerRealtimeAlerts(
-              userId,
-              parsed.partner_id,
-              parsed.partner_name || 'Partner',
-              () => {
-                syncWidgetsFromServer();
-              }
-            );
-          }
-        }
-        await registerForPushNotificationsAsync(userId);
 
         if (Platform.OS !== 'web') {
           const [blockScreens, bioEnabled, pinEnabled] = await Promise.all([
@@ -214,10 +266,22 @@ export default function RootLayout() {
             userId &&
             userId !== 'demo-user-1'
           ) {
-            setLocked(true);
+            updateLockedState(true);
             setShowPinPad(!bioEnabled && pinEnabled);
             if (bioEnabled) {
               promptBiometricUnlock();
+            }
+          }
+
+          if (!whatsNewCheckedRef.current && userId && userId !== 'demo-user-1') {
+            whatsNewCheckedRef.current = true;
+            const seenVer = await SecureStore.getItemAsync(SEEN_WHATS_NEW_KEY).catch(
+              () => null
+            );
+            if (seenVer !== releaseMeta.version) {
+              setTimeout(() => {
+                router.push('/whats-new' as any);
+              }, 900);
             }
           }
         }
@@ -227,23 +291,65 @@ export default function RootLayout() {
     };
 
     bootstrapSecurityAndNotifs();
-  }, [isReady, promptBiometricUnlock]);
+
+    const unsubSession = subscribeToSessionSync(() => {
+      syncUserSessionServices();
+    });
+
+    return () => {
+      unsubSession();
+    };
+  }, [isReady, promptBiometricUnlock, syncUserSessionServices, updateLockedState]);
 
   useEffect(() => {
     if (Platform.OS === 'web') return;
 
     const sub = AppState.addEventListener('change', async (nextState) => {
-      if (nextState === 'inactive' || nextState === 'background') {
-        setPrivacyCurtain(true);
-        if (nextState === 'background') {
-          wasBackgroundRef.current = true;
+      // Never lock or drop a curtain while system BiometricPrompt is open
+      if (authenticatingRef.current) {
+        if (nextState === 'active') {
+          setPrivacyCurtain(false);
+          wasBackgroundRef.current = false;
         }
         return;
       }
+
+      if (nextState === 'inactive' || nextState === 'background') {
+        const [bioEnabled, pinEnabled] = await Promise.all([
+          getBiometricLockEnabled(),
+          hasAppPin(),
+        ]);
+        if (bioEnabled || pinEnabled) {
+          setPrivacyCurtain(true);
+        }
+        if (nextState === 'background') {
+          wasBackgroundRef.current = true;
+          backgroundedAtRef.current = Date.now();
+        }
+        return;
+      }
+
       if (nextState === 'active') {
         setPrivacyCurtain(false);
-        if (wasBackgroundRef.current) {
+        syncUserSessionServices();
+
+        const elapsedInBackground = Date.now() - backgroundedAtRef.current;
+        const pastCooldown = Date.now() > unlockCooldownUntilRef.current;
+
+        if (
+          wasBackgroundRef.current &&
+          !lockedRef.current &&
+          pastCooldown &&
+          elapsedInBackground > MIN_BACKGROUND_LOCK_MS
+        ) {
           wasBackgroundRef.current = false;
+          const stored = await SecureStore.getItemAsync('couple_app_user').catch(
+            () => null
+          );
+          const parsed = stored ? JSON.parse(stored) : null;
+          const userId = parsed?.id;
+          if (!userId || userId === 'demo-user-1') return;
+
           const [bioEnabled, pinEnabled] = await Promise.all([
             getBiometricLockEnabled(),
             hasAppPin(),
@@ -251,12 +357,14 @@ export default function RootLayout() {
           setBiometricActive(bioEnabled);
           setPinConfigured(pinEnabled);
           if (bioEnabled || pinEnabled) {
-            setLocked(true);
+            updateLockedState(true);
             setShowPinPad(!bioEnabled && pinEnabled);
             if (bioEnabled) {
               promptBiometricUnlock();
             }
           }
+        } else {
+          wasBackgroundRef.current = false;
         }
       }
     });
@@ -264,7 +372,7 @@ export default function RootLayout() {
     return () => {
       sub.remove();
     };
-  }, [promptBiometricUnlock]);
+  }, [promptBiometricUnlock, syncUserSessionServices, updateLockedState]);
 
   useEffect(() => {
     if (!isUnsupportedNotifEnv) {
@@ -327,6 +435,7 @@ export default function RootLayout() {
         <Stack.Screen name="heartbeat" />
         <Stack.Screen name="bucketlist" />
         <Stack.Screen name="play" />
+        <Stack.Screen name="whats-new" />
         <Stack.Screen name="privacy" />
         <Stack.Screen name="terms" />
       </Stack>
@@ -423,6 +532,7 @@ export default function RootLayout() {
         </View>
       ) : null}
 
+      <AppUpdateAndMaintenanceManager />
       <Toast />
     </GestureHandlerRootView>
   );

@@ -18,8 +18,6 @@ import { useQuery } from '@tanstack/react-query';
 import { formatDistanceToNow, format, differenceInDays } from 'date-fns';
 import {
   Heart,
-  Clock,
-  MapPin,
   CalendarDays,
   Send,
   Plus,
@@ -30,8 +28,6 @@ import {
   Layers,
   Coffee,
   Sun,
-  Sunrise,
-  Sunset,
   Moon,
   Cloud,
   Briefcase,
@@ -564,11 +560,9 @@ export default function HomeScreen() {
     const h = now.getHours();
     const part =
       h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
-    if (profile?.partner_id && profile?.name && profile?.partner_name) {
-      return `${part}, ${profile.name} & ${profile.partner_name}`;
-    }
-    return format(now, 'EEEE, MMM d');
-  }, [now, profile?.partner_id, profile?.name, profile?.partner_name]);
+    const firstName = (profile?.name || currentUser?.name || '').trim().split(/\s+/)[0];
+    return firstName ? `${part}, ${firstName}` : part;
+  }, [now, profile?.name, currentUser?.name]);
 
   const partnerSky = useMemo(
     () => getPartnerSkyRhythm(profile?.partner_timezone, now),
@@ -592,23 +586,10 @@ export default function HomeScreen() {
 
   const ritualInfo = useMemo(() => getDailyRitualInfo(now), [now]);
 
-  const renderSkyIcon = (kind: SkyIconKind) => {
-    if (kind === 'sunrise') {
-      return <Sunrise size={12} color={THEME.colors.brand} />;
-    }
-    if (kind === 'sunset') {
-      return <Sunset size={12} color={THEME.colors.brand} />;
-    }
-    if (kind === 'moon') {
-      return <Moon size={12} color={THEME.colors.inkMuted} />;
-    }
-    return <Sun size={12} color={THEME.colors.brand} />;
-  };
-
   const handleSendDailyRitual = async (customText?: string) => {
     if (!currentUser?.id || !profile?.partner_id || ritualSending) {
       if (!profile?.partner_id) {
-        Alert.alert('Not Paired', 'Pair with your partner to send a check-in.');
+        showToast('Pair with your partner to send a check-in.', 'info');
       }
       return;
     }
@@ -720,11 +701,13 @@ export default function HomeScreen() {
         }
         showsVerticalScrollIndicator={false}
       >
-        {/* Editorial Header */}
+        {/* Personal Header */}
         <View style={styles.header}>
           <View>
-            <Text style={styles.wordmark}>Boundless</Text>
-            <Text style={styles.dateCaption}>{greetingLine}</Text>
+            <Text style={styles.greetingTitle}>{greetingLine}</Text>
+            <Text style={styles.dateCaption}>
+              {format(now, 'EEEE, MMM d')}
+            </Text>
           </View>
 
           <TouchableOpacity
@@ -737,7 +720,7 @@ export default function HomeScreen() {
           </TouchableOpacity>
         </View>
 
-        {/* Unified Partner & Reunion Hero Stationery Card */}
+        {/* Romantic Sanctuary Hero Card */}
         <LinearGradient
           colors={THEME.gradients.hero}
           start={{ x: 0, y: 0 }}
@@ -746,176 +729,207 @@ export default function HomeScreen() {
         >
           {profile?.partner_id ? (
             <>
-              {/* Overlapping Dual-Avatar Crest + Intimate Tagline */}
-              <View style={styles.coupleCrestBar}>
-                <View style={styles.dualAvatars}>
-                  <View style={[styles.crestAvatar, styles.crestAvatarLeft]}>
+              <View style={styles.sanctuaryTop}>
+                <View style={styles.dualAvatarsLarge}>
+                  <View style={styles.sanctuaryAvatar}>
                     {profile?.avatar_url ? (
                       <Image
                         source={{ uri: profile.avatar_url }}
-                        style={styles.crestAvatarImg}
+                        style={styles.sanctuaryAvatarImg}
                       />
                     ) : (
-                      <Text style={styles.crestAvatarLetter}>{myInitial}</Text>
+                      <Text style={styles.sanctuaryAvatarLetter}>
+                        {myInitial}
+                      </Text>
                     )}
                   </View>
-                  <View style={styles.crestHeartJoin}>
+                  <Animated.View
+                    style={[
+                      styles.sanctuaryHeartJoin,
+                      { transform: [{ scale: ambientBeatScale }] },
+                    ]}
+                  >
                     <Heart
-                      size={10}
+                      size={12}
                       color="#FFFFFF"
                       fill="#FFFFFF"
                       strokeWidth={2}
                     />
-                  </View>
-                  <View style={[styles.crestAvatar, styles.crestAvatarRight]}>
+                  </Animated.View>
+                  <View
+                    style={[
+                      styles.sanctuaryAvatar,
+                      styles.sanctuaryAvatarRight,
+                    ]}
+                  >
                     {profile?.partner_avatar ? (
                       <Image
                         source={{ uri: profile.partner_avatar }}
-                        style={styles.crestAvatarImg}
+                        style={styles.sanctuaryAvatarImg}
                       />
                     ) : (
-                      <Text style={styles.crestAvatarLetter}>
+                      <Text style={styles.sanctuaryAvatarLetter}>
                         {partnerInitial}
                       </Text>
                     )}
                   </View>
                 </View>
 
-                <Text style={styles.romanceLine} numberOfLines={1}>
+                <Text style={styles.sanctuaryCoupleTitle}>
+                  {profile?.partner_name || 'Your Partner'}
+                </Text>
+
+                {cleanPartnerMood ? (
+                  <View style={styles.sanctuaryMoodPill}>
+                    <View style={styles.sanctuaryMoodDot} />
+                    <Text style={styles.sanctuaryMoodText}>
+                      {cleanPartnerMood}
+                    </Text>
+                  </View>
+                ) : null}
+
+                <Text style={styles.sanctuaryPoetry}>
                   {cityDistanceKm
-                    ? `${formatDistanceKm(cityDistanceKm)} · Under the same sky`
-                    : 'Two hearts · One quiet space'}
+                    ? `${partnerSky.label} in ${profile?.partner_home_city || 'their sky'} · ${formatDistanceKm(cityDistanceKm)}`
+                    : profile?.partner_home_city
+                      ? `${partnerSky.label} in ${profile.partner_home_city} · ${formatTzTime(profile?.partner_timezone)}`
+                      : `${partnerSky.label} where you are · With you always`}
                 </Text>
               </View>
 
-              <View style={styles.partnerRow}>
-                <View style={styles.avatarWrap}>
-                  {profile?.partner_avatar ? (
-                    <Image
-                      source={{ uri: profile.partner_avatar }}
-                      style={styles.avatarImg}
-                    />
+              {/* Soft Blush Keepsake Capsules (Days Together & Until Reunion) */}
+              <View style={styles.keepsakeRow}>
+                <TouchableOpacity
+                  style={styles.keepsakePill}
+                  onPress={() => router.push('/(tabs)/settings' as any)}
+                  activeOpacity={0.78}
+                >
+                  {activeAnniversaryDate && daysTogether !== null ? (
+                    <>
+                      <Text style={styles.keepsakeNum}>{daysTogether}</Text>
+                      <Text style={styles.keepsakeLabel}>
+                        {daysTogether === 1 ? 'day together' : 'days together'}
+                      </Text>
+                      {togetherSubtext ? (
+                        <Text style={styles.keepsakeSub}>{togetherSubtext}</Text>
+                      ) : null}
+                    </>
                   ) : (
-                    <View style={styles.avatarFallback}>
-                      <Text style={styles.avatarLetter}>{partnerInitial}</Text>
+                    <View style={styles.metricUnset}>
+                      <CalendarDays size={14} color={THEME.colors.brand} />
+                      <Text style={styles.metricUnsetText}>Set start date</Text>
                     </View>
                   )}
-                  <View style={styles.onlineDot} />
-                </View>
+                </TouchableOpacity>
 
-                <View style={styles.partnerInfo}>
-                  <View style={styles.partnerNameLine}>
-                    <Text style={styles.partnerName} numberOfLines={1}>
-                      {profile?.partner_name || 'Partner'}
-                    </Text>
-                    {cleanPartnerMood ? (
-                      <View style={styles.partnerMoodChip}>
-                        <Text style={styles.partnerMoodText}>
-                          {cleanPartnerMood}
-                        </Text>
-                      </View>
-                    ) : null}
-                  </View>
-
-                  <View style={styles.partnerMetaLine}>
-                    <Clock size={12} color={THEME.colors.inkMuted} />
-                    <Text style={styles.metaText}>
-                      {formatTzTime(profile?.partner_timezone)}
-                    </Text>
-                    <Text style={styles.metaSep}>/</Text>
-                    {renderSkyIcon(partnerSky.icon)}
-                    <Text style={styles.metaText}>{partnerSky.label}</Text>
-                    {profile?.partner_home_city ? (
-                      <>
-                        <Text style={styles.metaSep}>/</Text>
-                        <MapPin size={12} color={THEME.colors.inkMuted} />
-                        <Text style={styles.metaText} numberOfLines={1}>
-                          {profile.partner_home_city}
-                        </Text>
-                      </>
-                    ) : null}
-                  </View>
-
-                  {pings.length > 0 ? (
-                    <View style={styles.lastPulseRow}>
-                      <Heart
-                        size={11}
-                        color={
-                          pingPressed
-                            ? THEME.colors.accent
-                            : THEME.colors.inkMuted
-                        }
-                        fill={pingPressed ? THEME.colors.accent : 'transparent'}
-                      />
+                <TouchableOpacity
+                  style={styles.keepsakePill}
+                  onPress={() => router.push('/(tabs)/settings' as any)}
+                  activeOpacity={0.78}
+                >
+                  {activeReunionDate && daysUntilReunion !== null ? (
+                    <>
                       <Text
                         style={[
-                          styles.lastPulseText,
-                          pingPressed && { color: THEME.colors.accent },
+                          styles.keepsakeNum,
+                          { color: THEME.colors.brand },
                         ]}
                       >
-                        Last pulse{' '}
-                        {formatDistanceToNow(new Date(pings[0].created_at), {
-                          addSuffix: true,
-                        })}
+                        {daysUntilReunion}
                       </Text>
+                      <Text style={styles.keepsakeLabel}>
+                        {daysUntilReunion === 1
+                          ? 'day until reunion'
+                          : 'days until reunion'}
+                      </Text>
+                      {formattedReunionDate ? (
+                        <Text style={styles.keepsakeSub}>
+                          {formattedReunionDate}
+                        </Text>
+                      ) : null}
+                    </>
+                  ) : (
+                    <View style={styles.metricUnset}>
+                      <CalendarDays size={14} color={THEME.colors.brand} />
+                      <Text style={styles.metricUnsetText}>Set reunion</Text>
                     </View>
-                  ) : null}
-                </View>
+                  )}
+                </TouchableOpacity>
+              </View>
 
-                <View style={styles.orbColumn}>
-                  <View style={styles.heartbeatOrbOuter}>
-                    <Animated.View
-                      pointerEvents="none"
+              {reunionProgress ? (
+                <View style={styles.progressSection}>
+                  <View style={styles.progressTrack}>
+                    <View
                       style={[
-                        styles.heartbeatAmbientRing,
-                        { transform: [{ scale: ambientBeatScale }] },
+                        styles.progressFill,
+                        { width: `${reunionProgress.percent}%` as any },
                       ]}
                     />
-                    <Animated.View
-                      pointerEvents="none"
-                      style={[
-                        styles.heartbeatRipple,
-                        {
-                          transform: [{ scale: rippleScale }],
-                          opacity: rippleOpacity,
-                        },
-                      ]}
-                    />
-                    <Animated.View style={{ transform: [{ scale: heartScale }] }}>
-                      <Pressable
-                        onPressIn={handleHeartPressIn}
-                        onPressOut={handleHeartPressOut}
-                        style={[
-                          styles.heartbeatBtn,
-                          (isHoldingHeart || pingPressed) &&
-                            styles.heartbeatBtnActive,
-                        ]}
-                        accessibilityLabel="Send heartbeat pulse"
-                      >
-                        <Heart
-                          size={20}
-                          color={
-                            isHoldingHeart || pingPressed
-                              ? '#FFFFFF'
-                              : THEME.colors.accent
-                          }
-                          fill={
-                            isHoldingHeart || pingPressed
-                              ? '#FFFFFF'
-                              : THEME.colors.accent
-                          }
-                        />
-                      </Pressable>
-                    </Animated.View>
                   </View>
-                  <TouchableOpacity
-                    onPress={() => router.push('/heartbeat' as any)}
-                    style={styles.holdLinkPill}
-                    activeOpacity={0.75}
-                  >
-                    <Text style={styles.holdLinkText}>Hold</Text>
-                  </TouchableOpacity>
+                  <Text style={styles.progressCaption}>
+                    Until I hold you again · {reunionProgress.percent}%
+                  </Text>
                 </View>
+              ) : null}
+
+              {nextMilestone ? (
+                <Text style={styles.milestoneNote}>
+                  {nextMilestone.label} in {nextMilestone.daysRemaining}{' '}
+                  {nextMilestone.daysRemaining === 1 ? 'day' : 'days'}
+                </Text>
+              ) : null}
+
+              {/* Full-width Intimate Warmth Bar */}
+              <View style={styles.warmthActionRow}>
+                <Animated.View
+                  style={{ flex: 1, transform: [{ scale: heartScale }] }}
+                >
+                  <Pressable
+                    onPressIn={handleHeartPressIn}
+                    onPressOut={handleHeartPressOut}
+                    style={[
+                      styles.warmthHoldBtn,
+                      (isHoldingHeart || pingPressed) &&
+                        styles.warmthHoldBtnActive,
+                    ]}
+                    accessibilityLabel="Send warmth to your partner"
+                  >
+                    <Heart
+                      size={15}
+                      color={
+                        isHoldingHeart || pingPressed
+                          ? '#FFFFFF'
+                          : THEME.colors.brand
+                      }
+                      fill={
+                        isHoldingHeart || pingPressed
+                          ? '#FFFFFF'
+                          : THEME.colors.brand
+                      }
+                    />
+                    <Text
+                      style={[
+                        styles.warmthHoldText,
+                        (isHoldingHeart || pingPressed) && { color: '#FFFFFF' },
+                      ]}
+                    >
+                      {isHoldingHeart
+                        ? `Sending warmth to ${profile?.partner_name || 'partner'}...`
+                        : pingPressed
+                          ? 'Warmth sent'
+                          : `Thinking of ${profile?.partner_name || 'you'}`}
+                    </Text>
+                  </Pressable>
+                </Animated.View>
+
+                <TouchableOpacity
+                  style={styles.holdTogetherChip}
+                  onPress={() => router.push('/heartbeat' as any)}
+                  activeOpacity={0.8}
+                >
+                  <Text style={styles.holdTogetherChipText}>Hold together</Text>
+                </TouchableOpacity>
               </View>
             </>
           ) : (
@@ -940,99 +954,6 @@ export default function HomeScreen() {
               <ChevronRight size={18} color={THEME.colors.inkMuted} />
             </TouchableOpacity>
           )}
-
-          <View style={styles.hairline} />
-
-          {/* Dual Couple Metrics: Days Together & Reunion Countdown */}
-          <View style={styles.dualMetricsRow}>
-            <TouchableOpacity
-              style={styles.metricCol}
-              onPress={() => router.push('/(tabs)/settings' as any)}
-              activeOpacity={0.75}
-            >
-              {activeAnniversaryDate && daysTogether !== null ? (
-                <>
-                  <Text style={styles.metricNumber}>{daysTogether}</Text>
-                  <Text style={styles.metricLabel}>
-                    {daysTogether === 1 ? 'day together' : 'days together'}
-                  </Text>
-                  {togetherSubtext ? (
-                    <Text style={styles.metricSub}>{togetherSubtext}</Text>
-                  ) : null}
-                </>
-              ) : (
-                <View style={styles.metricUnset}>
-                  <CalendarDays size={15} color={THEME.colors.inkSecondary} />
-                  <Text style={styles.metricUnsetText}>Set anniversary</Text>
-                </View>
-              )}
-            </TouchableOpacity>
-
-            <View style={styles.verticalDivider} />
-
-            <TouchableOpacity
-              style={styles.metricCol}
-              onPress={() => router.push('/(tabs)/settings' as any)}
-              activeOpacity={0.75}
-            >
-              {activeReunionDate && daysUntilReunion !== null ? (
-                <>
-                  <Text style={styles.metricNumber}>{daysUntilReunion}</Text>
-                  <Text style={styles.metricLabel}>
-                    {daysUntilReunion === 1
-                      ? 'day until reunion'
-                      : 'days until reunion'}
-                  </Text>
-                  {formattedReunionDate ? (
-                    <Text style={styles.metricSub}>{formattedReunionDate}</Text>
-                  ) : null}
-                </>
-              ) : (
-                <View style={styles.metricUnset}>
-                  <CalendarDays size={15} color={THEME.colors.inkSecondary} />
-                  <Text style={styles.metricUnsetText}>Set reunion date</Text>
-                </View>
-              )}
-            </TouchableOpacity>
-          </View>
-
-          {cityDistanceKm && profile?.home_city && profile?.partner_home_city ? (
-            <View style={styles.distanceStrip}>
-              <Text style={styles.distanceCity}>{profile.home_city}</Text>
-              <View style={styles.distanceLineWrap}>
-                <View style={styles.distanceLine} />
-                <Text style={styles.distanceBadge}>
-                  {formatDistanceKm(cityDistanceKm)}
-                </Text>
-                <View style={styles.distanceLine} />
-              </View>
-              <Text style={styles.distanceCity}>{profile.partner_home_city}</Text>
-            </View>
-          ) : null}
-
-          {reunionProgress ? (
-            <View style={styles.progressSection}>
-              <View style={styles.progressTrack}>
-                <View
-                  style={[
-                    styles.progressFill,
-                    { width: `${reunionProgress.percent}%` as any },
-                  ]}
-                />
-              </View>
-              <Text style={styles.progressCaption}>
-                Until I hold you again · {reunionProgress.percent}%
-              </Text>
-            </View>
-          ) : null}
-
-          {nextMilestone ? (
-            <Text style={styles.milestoneNote}>
-              Next milestone: {nextMilestone.label} in{' '}
-              {nextMilestone.daysRemaining}{' '}
-              {nextMilestone.daysRemaining === 1 ? 'day' : 'days'}
-            </Text>
-          ) : null}
         </LinearGradient>
 
         {/* Your Status Strip */}
@@ -1407,12 +1328,176 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: 18,
   },
+  greetingTitle: {
+    fontFamily: THEME.fonts.serif,
+    fontSize: 25,
+    fontWeight: '600',
+    color: THEME.colors.ink,
+    letterSpacing: -0.4,
+  },
   wordmark: {
     fontFamily: THEME.fonts.serif,
     fontSize: 27,
     fontWeight: '600',
     color: THEME.colors.ink,
     letterSpacing: -0.4,
+  },
+  sanctuaryTop: {
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  dualAvatarsLarge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  sanctuaryAvatar: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: THEME.colors.surfaceWarm,
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+    ...THEME.shadow.card,
+  },
+  sanctuaryAvatarRight: {
+    marginLeft: -8,
+  },
+  sanctuaryAvatarImg: {
+    width: 48,
+    height: 48,
+  },
+  sanctuaryAvatarLetter: {
+    fontFamily: THEME.fonts.serif,
+    fontSize: 18,
+    fontWeight: '600',
+    color: THEME.colors.ink,
+  },
+  sanctuaryHeartJoin: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: THEME.colors.brand,
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: -8,
+    zIndex: 3,
+  },
+  sanctuaryCoupleTitle: {
+    fontFamily: THEME.fonts.serif,
+    fontSize: 21,
+    fontWeight: '600',
+    color: THEME.colors.ink,
+    letterSpacing: -0.3,
+  },
+  sanctuaryMoodPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: THEME.colors.surface,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
+    paddingHorizontal: 11,
+    paddingVertical: 4,
+    borderRadius: THEME.radii.pill,
+    marginTop: 7,
+  },
+  sanctuaryMoodDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: THEME.colors.success,
+  },
+  sanctuaryMoodText: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: THEME.colors.inkSecondary,
+  },
+  sanctuaryPoetry: {
+    fontFamily: THEME.fonts.serif,
+    fontStyle: 'italic',
+    fontSize: 13,
+    color: THEME.colors.brand,
+    marginTop: 8,
+    textAlign: 'center',
+  },
+  keepsakeRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  keepsakePill: {
+    flex: 1,
+    backgroundColor: 'rgba(255, 253, 253, 0.85)',
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
+    borderRadius: THEME.radii.inner,
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+    alignItems: 'center',
+  },
+  keepsakeNum: {
+    fontFamily: THEME.fonts.serif,
+    fontSize: 26,
+    fontWeight: '600',
+    color: THEME.colors.ink,
+    lineHeight: 30,
+  },
+  keepsakeLabel: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: THEME.colors.inkSecondary,
+    marginTop: 2,
+    textAlign: 'center',
+  },
+  keepsakeSub: {
+    fontSize: 10.5,
+    color: THEME.colors.inkMuted,
+    marginTop: 2,
+  },
+  warmthActionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 14,
+  },
+  warmthHoldBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: THEME.colors.surface,
+    borderWidth: 1,
+    borderColor: THEME.colors.borderStrong,
+    borderRadius: THEME.radii.pill,
+    paddingVertical: 11,
+    paddingHorizontal: 14,
+  },
+  warmthHoldBtnActive: {
+    backgroundColor: THEME.colors.brand,
+    borderColor: THEME.colors.brand,
+  },
+  warmthHoldText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: THEME.colors.brand,
+  },
+  holdTogetherChip: {
+    backgroundColor: THEME.colors.surfaceWarm,
+    borderWidth: 1,
+    borderColor: THEME.colors.borderStrong,
+    borderRadius: THEME.radii.pill,
+    paddingVertical: 11,
+    paddingHorizontal: 13,
+  },
+  holdTogetherChipText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: THEME.colors.ink,
   },
   dateCaption: {
     fontSize: 12.5,

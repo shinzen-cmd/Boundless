@@ -209,3 +209,26 @@ CREATE INDEX IF NOT EXISTS idx_shared_album_pair ON public.shared_album(user_id,
 ALTER TABLE public.shared_album ENABLE ROW LEVEL SECURITY;
 CREATE POLICY "Allow public all on shared_album" ON public.shared_album FOR ALL USING (true) WITH CHECK (true);
 ALTER PUBLICATION supabase_realtime ADD TABLE public.shared_album;
+
+-- ==============================================================================
+-- MIGRATIONS: LIVE APP CONFIG (MAINTENANCE MODE & REAL-TIME UPDATES)
+-- ==============================================================================
+CREATE TABLE IF NOT EXISTS public.app_config (
+    id TEXT PRIMARY KEY DEFAULT 'global',
+    latest_version TEXT DEFAULT '1.5.0',
+    version_code INT DEFAULT 6,
+    maintenance_mode BOOLEAN DEFAULT FALSE,
+    maintenance_title TEXT DEFAULT 'Updating Boundless',
+    maintenance_message TEXT DEFAULT 'A fresh Boundless release is being published right now. Your space will return momentarily.',
+    apk_download_url TEXT,
+    release_notes JSONB DEFAULT '[]'::jsonb,
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+INSERT INTO public.app_config (id, latest_version, version_code, maintenance_mode)
+VALUES ('global', '1.5.0', 6, FALSE)
+ON CONFLICT (id) DO NOTHING;
+
+ALTER TABLE public.app_config ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Public read app_config" ON public.app_config FOR SELECT USING (true);
+ALTER PUBLICATION supabase_realtime ADD TABLE public.app_config;

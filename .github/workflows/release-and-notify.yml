@@ -1,0 +1,77 @@
+name: Auto Release & Notify Active Users
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  release-android:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Signal Maintenance Start (Supabase app_config)
+        if: ${{ secrets.SUPABASE_URL != '' && secrets.SUPABASE_SERVICE_ROLE_KEY != '' }}
+        run: |
+          curl -sS -X PATCH "${{ secrets.SUPABASE_URL }}/rest/v1/app_config?id=eq.global" \
+            -H "apikey: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}" \
+            -H "Authorization: Bearer ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}" \
+            -H "Content-Type: application/json" \
+            -d '{"maintenance_mode":true,"maintenance_title":"Updating Boundless","maintenance_message":"A fresh Boundless release is being published right now. Your space will return momentarily."}'
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Read release metadata
+        id: meta
+        run: |
+          VERSION=$(node -p "require('./release.json').version")
+          NOTES=$(node -e "console.log(JSON.stringify(require('./release.json').highlights || []))")
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "notes=$NOTES" >> $GITHUB_OUTPUT
+
+      - name: Generate native Android project & build Release APK
+        run: |
+          npx expo prebuild --platform android --non-interactive
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+
+      - name: Publish GitHub Release
+        id: gh_release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.meta.outputs.version }}
+          name: Boundless v${{ steps.meta.outputs.version }}
+          files: android/app/build/outputs/apk/release/app-release.apk
+
+      - name: Clear Maintenance & Broadcast Update (Supabase app_config)
+        if: always() && secrets.SUPABASE_URL != '' && secrets.SUPABASE_SERVICE_ROLE_KEY != ''
+        run: |
+          APK_URL="https://github.com/${{ github.repository }}/releases/download/v${{ steps.meta.outputs.version }}/app-release.apk"
+          V_CODE=$(node -p "require('./release.json').versionCode")
+          curl -sS -X PATCH "${{ secrets.SUPABASE_URL }}/rest/v1/app_config?id=eq.global" \
+            -H "apikey: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}" \
+            -H "Authorization: Bearer ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}" \
+            -H "Content-Type: application/json" \
+            -d "{\"maintenance_mode\":false,\"latest_version\":\"${{ steps.meta.outputs.version }}\",\"version_code\":${V_CODE},\"apk_download_url\":\"${APK_URL}\",\"release_notes\":${{ steps.meta.outputs.notes }}}"

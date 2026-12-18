@@ -1,0 +1,34 @@
+{
+  "version": "1.5.0",
+  "versionCode": 6,
+  "title": "Sanctuary Redesign & Real-Time Sync",
+  "date": "December 2026",
+  "githubRepo": "",
+  "apkDownloadUrl": "",
+  "highlights": [
+    {
+      "title": "A calmer, more romantic Home",
+      "description": "Replaced clinical counters with a warm dual-portrait sanctuary, personal greeting, and an intimate touch-and-hold warmth bar."
+    },
+    {
+      "title": "Under-the-clock mini widgets",
+      "description": "Redesigned Android and iOS widgets into slim 1-row pills that tuck cleanly beneath your lock or home screen clock."
+    },
+    {
+      "title": "Refined chat & photo viewer",
+      "description": "Floating porcelain composer, softer candlelit bubbles, and full-screen photo opening with one tap."
+    },
+    {
+      "title": "Reliable fingerprint unlock",
+      "description": "Fixed the Android biometric re-lock loop so unlocking stays unlocked cleanly while you use the app."
+    },
+    {
+      "title": "Real-time notifications everywhere",
+      "description": "Instant alerts when your partner sends a message, photo, voice note, whisper, heartbeat pulse, moment, or letter."
+    },
+    {
+      "title": "Live update & maintenance notices",
+      "description": "Active users see live maintenance status during releases and can update directly when new builds go live."
+    }
+  ]
+}

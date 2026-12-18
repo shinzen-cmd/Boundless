@@ -965,98 +965,100 @@ export default function ChatScreen() {
         </View>
       ) : null}
 
-      {/* Flush Architectural Input Bar */}
+      {/* Floating Porcelain Composer */}
       <View
         style={[
-          styles.composerBar,
+          styles.composerOuter,
           { paddingBottom: Math.max(insets.bottom, 10) },
         ]}
       >
-        <TouchableOpacity
-          style={styles.iconBtn}
-          onPress={handlePickImage}
-          disabled={uploadingImage || isRecording || !me?.partner_id}
-        >
-          {uploadingImage ? (
-            <ActivityIndicator size="small" color={THEME.colors.ink} />
-          ) : (
-            <ImageIcon
-              size={20}
-              color={THEME.colors.inkSecondary}
-              strokeWidth={1.85}
-            />
-          )}
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[
-            styles.iconBtn,
-            whisperMode && { backgroundColor: THEME.colors.accentSoft },
-          ]}
-          onPress={() => setWhisperMode((w) => !w)}
-          disabled={isRecording || !me?.partner_id}
-          accessibilityLabel="Toggle whisper mode"
-        >
-          <EyeOff
-            size={18}
-            color={
-              whisperMode ? THEME.colors.brand : THEME.colors.inkSecondary
-            }
-            strokeWidth={1.85}
-          />
-        </TouchableOpacity>
-
-        {isRecording ? (
-          <View style={styles.recordingIndicator}>
-            <Text style={styles.recordingText}>
-              Recording {recordingSeconds}s
-            </Text>
-            <TouchableOpacity onPress={stopRecording} style={styles.stopRecBtn}>
-              <Check size={14} color="#FFFFFF" />
-            </TouchableOpacity>
-          </View>
-        ) : (
-          <TextInput
-            style={styles.textInput}
-            placeholder={
-              whisperMode
-                ? 'Write a whisper...'
-                : `Message ${me?.partner_name || 'partner'}...`
-            }
-            placeholderTextColor={THEME.colors.inkMuted}
-            value={inputText}
-            onChangeText={handleInputChange}
-            multiline
-            editable={!!me?.partner_id}
-          />
-        )}
-
-        {inputText.trim().length > 0 ? (
+        <View style={styles.composerBar}>
           <TouchableOpacity
-            style={styles.sendBtn}
-            onPress={handleSendText}
-            activeOpacity={0.85}
+            style={styles.iconBtn}
+            onPress={handlePickImage}
+            disabled={uploadingImage || isRecording || !me?.partner_id}
           >
-            <Send size={15} color="#FFFFFF" />
+            {uploadingImage ? (
+              <ActivityIndicator size="small" color={THEME.colors.ink} />
+            ) : (
+              <ImageIcon
+                size={19}
+                color={THEME.colors.inkSecondary}
+                strokeWidth={1.85}
+              />
+            )}
           </TouchableOpacity>
-        ) : (
+
           <TouchableOpacity
             style={[
               styles.iconBtn,
-              isRecording && { backgroundColor: THEME.colors.dangerSoft },
+              whisperMode && { backgroundColor: THEME.colors.accentSoft },
             ]}
-            onPress={isRecording ? stopRecording : startRecording}
-            disabled={!me?.partner_id}
+            onPress={() => setWhisperMode((w) => !w)}
+            disabled={isRecording || !me?.partner_id}
+            accessibilityLabel="Toggle whisper mode"
           >
-            <Mic
-              size={20}
+            <EyeOff
+              size={18}
               color={
-                isRecording ? THEME.colors.danger : THEME.colors.inkSecondary
+                whisperMode ? THEME.colors.brand : THEME.colors.inkSecondary
               }
               strokeWidth={1.85}
             />
           </TouchableOpacity>
-        )}
+
+          {isRecording ? (
+            <View style={styles.recordingIndicator}>
+              <Text style={styles.recordingText}>
+                Recording {recordingSeconds}s
+              </Text>
+              <TouchableOpacity onPress={stopRecording} style={styles.stopRecBtn}>
+                <Check size={14} color="#FFFFFF" />
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <TextInput
+              style={styles.textInput}
+              placeholder={
+                whisperMode
+                  ? 'Write a whisper...'
+                  : `Message ${me?.partner_name || 'partner'}...`
+              }
+              placeholderTextColor={THEME.colors.inkMuted}
+              value={inputText}
+              onChangeText={handleInputChange}
+              multiline
+              editable={!!me?.partner_id}
+            />
+          )}
+
+          {inputText.trim().length > 0 ? (
+            <TouchableOpacity
+              style={styles.sendBtn}
+              onPress={handleSendText}
+              activeOpacity={0.85}
+            >
+              <Send size={15} color="#FFFFFF" />
+            </TouchableOpacity>
+          ) : (
+            <TouchableOpacity
+              style={[
+                styles.iconBtn,
+                isRecording && { backgroundColor: THEME.colors.dangerSoft },
+              ]}
+              onPress={isRecording ? stopRecording : startRecording}
+              disabled={!me?.partner_id}
+            >
+              <Mic
+                size={19}
+                color={
+                  isRecording ? THEME.colors.danger : THEME.colors.inkSecondary
+                }
+                strokeWidth={1.85}
+              />
+            </TouchableOpacity>
+          )}
+        </View>
       </View>
 
       {/* Vector Reaction Modal */}
@@ -1296,19 +1298,21 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-end',
   },
   bubble: {
-    borderRadius: 16,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
+    borderRadius: 20,
+    paddingHorizontal: 15,
+    paddingVertical: 11,
   },
   bubbleLeft: {
     backgroundColor: THEME.colors.surface,
     borderWidth: 1,
     borderColor: THEME.colors.border,
-    borderBottomLeftRadius: 4,
+    borderBottomLeftRadius: 6,
+    ...THEME.shadow.card,
   },
   bubbleRight: {
     backgroundColor: THEME.colors.brand,
-    borderBottomRightRadius: 4,
+    borderBottomRightRadius: 6,
+    ...THEME.shadow.card,
   },
   bubbleText: {
     fontSize: 14.5,
@@ -1394,31 +1398,35 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  composerOuter: {
+    backgroundColor: 'transparent',
+    paddingHorizontal: 14,
+    paddingTop: 6,
+  },
   composerBar: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: THEME.colors.surface,
-    borderTopWidth: 1,
-    borderTopColor: THEME.colors.border,
-    paddingHorizontal: 14,
-    paddingTop: 10,
+    borderWidth: 1,
+    borderColor: THEME.colors.borderStrong,
+    borderRadius: 28,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    ...THEME.shadow.elevated,
   },
   iconBtn: {
     padding: 8,
-    borderRadius: 10,
+    borderRadius: 18,
   },
   textInput: {
     flex: 1,
-    backgroundColor: THEME.colors.surfaceMuted,
-    borderWidth: 1,
-    borderColor: THEME.colors.border,
-    borderRadius: 20,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
+    backgroundColor: 'transparent',
+    paddingHorizontal: 8,
+    paddingVertical: 7,
     maxHeight: 100,
     fontSize: 14.5,
     color: THEME.colors.ink,
-    marginHorizontal: 8,
+    marginHorizontal: 4,
   },
   sendBtn: {
     backgroundColor: THEME.colors.brand,

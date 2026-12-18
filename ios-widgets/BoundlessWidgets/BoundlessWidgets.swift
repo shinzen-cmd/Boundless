@@ -190,12 +190,20 @@ struct CompactWidgetView: View {
 
   var body: some View {
     let days = BoundlessWidgetStore.daysTogether(entry.payload)
-    if family == .accessoryRectangular {
+    let reunion = BoundlessWidgetStore.daysUntilReunion(entry.payload)
+    if family == .accessoryInline {
+      Text(days != nil ? "\(days!) days together" : "Boundless")
+    } else if family == .accessoryRectangular {
       VStack(alignment: .leading, spacing: 2) {
-        Text(entry.payload.partnerName ?? "Boundless")
-          .font(.caption.bold())
         Text(days != nil ? "\(days!) days together" : "Boundless")
-          .font(.headline)
+          .font(.system(size: 13, weight: .semibold, design: .serif))
+        if let reunion = reunion {
+          Text("\(reunion) days to reunion")
+            .font(.caption2)
+        } else if let name = entry.payload.partnerName {
+          Text(name)
+            .font(.caption2)
+        }
       }
       .containerBackground(for: .widget) { Color.clear }
     } else {
@@ -273,8 +281,8 @@ struct BoundlessCompactWidget: Widget {
       CompactWidgetView(entry: entry)
     }
     .configurationDisplayName("Together Counter")
-    .description("Compact days together counter and partner status.")
-    .supportedFamilies([.systemSmall, .accessoryRectangular])
+    .description("Slim days together counter that fits right under your clock.")
+    .supportedFamilies([.systemSmall, .accessoryRectangular, .accessoryInline])
   }
 }
 

@@ -16,7 +16,10 @@ import * as SecureStore from '../utils/storage';
 import { Mail, ArrowLeft, RotateCcw, CheckCircle2 } from 'lucide-react-native';
 import { supabase } from '../lib/supabase/client';
 import { apiRegister, formatSupabaseError } from '../lib/supabase/api';
-import { registerForPushNotificationsAsync } from '../lib/notifications';
+import {
+  notifySessionUpdated,
+  registerForPushNotificationsAsync,
+} from '../lib/notifications';
 import { THEME } from '../constants/theme';
 import { showToast } from '../components/ui/Toast';
 
@@ -111,6 +114,7 @@ export default function VerifyScreen() {
       await SecureStore.setItemAsync('couple_app_user', JSON.stringify(user));
 
       registerForPushNotificationsAsync(user.id).catch(() => {});
+      notifySessionUpdated();
       showToast('Email verified', 'success');
 
       if (user.partner_id) {

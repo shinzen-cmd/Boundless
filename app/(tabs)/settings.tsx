@@ -973,6 +973,18 @@ export default function SettingsScreen() {
         <View style={styles.legalCard}>
           <TouchableOpacity
             style={[styles.legalRow, styles.legalRowBorder]}
+            onPress={() => router.push('/whats-new' as any)}
+            activeOpacity={0.7}
+          >
+            <View style={styles.legalRowLeft}>
+              <Bell size={17} color={THEME.colors.brand} />
+              <Text style={styles.legalRowText}>What's New</Text>
+            </View>
+            <ChevronRight size={17} color={THEME.colors.inkMuted} />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.legalRow, styles.legalRowBorder]}
             onPress={() => router.push('/privacy' as any)}
             activeOpacity={0.7}
           >

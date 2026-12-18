@@ -30,7 +30,10 @@ import {
   formatSupabaseError,
 } from '../lib/supabase/api';
 import { supabase } from '../lib/supabase/client';
-import { registerForPushNotificationsAsync } from '../lib/notifications';
+import {
+  notifySessionUpdated,
+  registerForPushNotificationsAsync,
+} from '../lib/notifications';
 import { THEME } from '../constants/theme';
 import { showToast } from '../components/ui/Toast';
 
@@ -108,6 +111,7 @@ export default function AuthScreen() {
         await ensureUserIdentityKey(user.id).catch(() => {});
         await SecureStore.setItemAsync('couple_app_user', JSON.stringify(user));
         registerForPushNotificationsAsync(user.id).catch(() => {});
+        notifySessionUpdated();
 
         if (Platform.OS === 'web' && typeof window !== 'undefined') {
           window.history.replaceState({}, '', '/auth');
@@ -373,6 +377,7 @@ export default function AuthScreen() {
     try {
       const updatedMe = await apiPair(userId, pairingCodeInput.trim());
       await SecureStore.setItemAsync('couple_app_user', JSON.stringify(updatedMe));
+      notifySessionUpdated();
       showToast('Connected with partner', 'success');
       router.replace('/(tabs)/home' as any);
     } catch (error: any) {
