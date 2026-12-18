@@ -13,16 +13,38 @@ jobs:
 
     steps:
       - name: Signal Maintenance Start (Supabase app_config)
-        if: ${{ secrets.SUPABASE_URL != '' && secrets.SUPABASE_SERVICE_ROLE_KEY != '' }}
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: |
-          curl -sS -X PATCH "${{ secrets.SUPABASE_URL }}/rest/v1/app_config?id=eq.global" \
-            -H "apikey: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}" \
-            -H "Authorization: Bearer ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}" \
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
+            echo "Skipping maintenance start: SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY secrets not set."
+            exit 0
+          fi
+          curl -sS -X PATCH "${SUPABASE_URL}/rest/v1/app_config?id=eq.global" \
+            -H "apikey: ${SUPABASE_SERVICE_ROLE_KEY}" \
+            -H "Authorization: Bearer ${SUPABASE_SERVICE_ROLE_KEY}" \
             -H "Content-Type: application/json" \
             -d '{"maintenance_mode":true,"maintenance_title":"Updating Boundless","maintenance_message":"A fresh Boundless release is being published right now. Your space will return momentarily."}'
 
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Restore optional CI config files from secrets
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+          ENV_FILE: ${{ secrets.ENV_FILE }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > google-services.json
+          fi
+          if [ -n "$ENV_FILE" ]; then
+            printf '%s' "$ENV_FILE" > .env
+          fi
+          if [ ! -f google-services.json ]; then
+            echo "::error::Missing google-services.json. Add GOOGLE_SERVICES_JSON as a GitHub Actions secret before CI can build Android APKs."
+            exit 1
+          fi
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -66,12 +88,34 @@ jobs:
           files: android/app/build/outputs/apk/release/app-release.apk
 
       - name: Clear Maintenance & Broadcast Update (Supabase app_config)
-        if: always() && secrets.SUPABASE_URL != '' && secrets.SUPABASE_SERVICE_ROLE_KEY != ''
+        if: success()
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          APK_URL: https://github.com/${{ github.repository }}/releases/download/v${{ steps.meta.outputs.version }}/app-release.apk
         run: |
-          APK_URL="https://github.com/${{ github.repository }}/releases/download/v${{ steps.meta.outputs.version }}/app-release.apk"
-          V_CODE=$(node -p "require('./release.json').versionCode")
-          curl -sS -X PATCH "${{ secrets.SUPABASE_URL }}/rest/v1/app_config?id=eq.global" \
-            -H "apikey: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}" \
-            -H "Authorization: Bearer ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}" \
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
+            echo "Skipping update broadcast: SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY secrets not set."
+            exit 0
+          fi
+          PAYLOAD=$(node -e "const r = require('./release.json'); console.log(JSON.stringify({ maintenance_mode: false, latest_version: r.version, version_code: r.versionCode, apk_download_url: process.env.APK_URL, release_notes: r.highlights || [] }));")
+          curl -sS -X PATCH "${SUPABASE_URL}/rest/v1/app_config?id=eq.global" \
+            -H "apikey: ${SUPABASE_SERVICE_ROLE_KEY}" \
+            -H "Authorization: Bearer ${SUPABASE_SERVICE_ROLE_KEY}" \
             -H "Content-Type: application/json" \
-            -d "{\"maintenance_mode\":false,\"latest_version\":\"${{ steps.meta.outputs.version }}\",\"version_code\":${V_CODE},\"apk_download_url\":\"${APK_URL}\",\"release_notes\":${{ steps.meta.outputs.notes }}}"
+            -d "$PAYLOAD"
+
+      - name: Clear Maintenance on Failure (Supabase app_config)
+        if: failure()
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
+            exit 0
+          fi
+          curl -sS -X PATCH "${SUPABASE_URL}/rest/v1/app_config?id=eq.global" \
+            -H "apikey: ${SUPABASE_SERVICE_ROLE_KEY}" \
+            -H "Authorization: Bearer ${SUPABASE_SERVICE_ROLE_KEY}" \
+            -H "Content-Type: application/json" \
+            -d '{"maintenance_mode":false}'
