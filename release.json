@@ -3,8 +3,8 @@
   "versionCode": 6,
   "title": "Sanctuary Redesign & Real-Time Sync",
   "date": "December 2026",
-  "githubRepo": "",
-  "apkDownloadUrl": "",
+  "githubRepo": "shinzen-cmd/Boundless",
+  "apkDownloadUrl": "https://github.com/shinzen-cmd/Boundless/releases/latest",
   "highlights": [
     {
       "title": "A calmer, more romantic Home",
