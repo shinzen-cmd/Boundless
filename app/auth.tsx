@@ -594,7 +594,7 @@ export default function AuthScreen() {
             <View style={styles.securityNote}>
               <ShieldCheck size={13} color={THEME.colors.inkMuted} />
               <Text style={styles.securityNoteText}>
-                One-time cryptographic code · X25519 end-to-end encrypted
+                A private, one-time code that only the two of you share
               </Text>
             </View>
 

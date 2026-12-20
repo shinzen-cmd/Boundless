@@ -842,22 +842,6 @@ export default function ChatScreen() {
                 >
                   {me?.partner_name || 'Partner'} is writing...
                 </Text>
-              ) : me?.partner_id && me?.partner_public_key ? (
-                <>
-                  <Lock
-                    size={10.5}
-                    color={THEME.colors.success}
-                    strokeWidth={2.2}
-                  />
-                  <Text
-                    style={[
-                      styles.headerSubtitle,
-                      { color: THEME.colors.success },
-                    ]}
-                  >
-                    End-to-end encrypted
-                  </Text>
-                </>
               ) : (
                 <>
                   <View

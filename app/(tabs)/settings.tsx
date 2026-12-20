@@ -1002,41 +1002,6 @@ export default function SettingsScreen() {
 
           <TouchableOpacity
             style={[styles.secRow, styles.secRowBorder]}
-            onPress={() => setShowSafetyModal(true)}
-            activeOpacity={0.75}
-          >
-            <View style={styles.secRowLeft}>
-              <View
-                style={[
-                  styles.secIconBox,
-                  e2eeActive && { backgroundColor: THEME.colors.accentSoft },
-                ]}
-              >
-                <Lock
-                  size={16}
-                  color={
-                    e2eeActive
-                      ? THEME.colors.brand
-                      : THEME.colors.inkSecondary
-                  }
-                />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.secRowTitle}>End-to-end encryption</Text>
-                <Text style={styles.secRowSub}>
-                  {e2eeActive
-                    ? 'X25519 · XSalsa20-Poly1305 active'
-                    : currentUser?.partner_id
-                      ? 'Pending partner key exchange'
-                      : 'Activates once linked with partner'}
-                </Text>
-              </View>
-            </View>
-            <ChevronRight size={17} color={THEME.colors.inkMuted} />
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.secRow, styles.secRowBorder]}
             onPress={handleToggleBiometric}
             activeOpacity={0.8}
           >
@@ -1168,7 +1133,7 @@ export default function SettingsScreen() {
                 <Text style={styles.secRowSub}>
                   {Platform.OS === 'web'
                     ? 'Available on Android and iPhone builds'
-                    : 'Days Together, Moments & Compact auto-sync'}
+                    : 'Days together and moments, right on your home screen'}
                 </Text>
               </View>
             </View>

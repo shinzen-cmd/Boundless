@@ -1,12 +1,19 @@
 import React from 'react';
-import { Tabs } from 'expo-router';
+import { Tabs, useRouter } from 'expo-router';
 import { Platform, View, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Heart, MessageSquare, BookOpen, Settings } from 'lucide-react-native';
+import {
+  Heart,
+  MessageSquare,
+  BookOpen,
+  Settings,
+  Gamepad2,
+} from 'lucide-react-native';
 import { THEME } from '../../constants/theme';
 
 export default function TabLayout() {
   const insets = useSafeAreaInsets();
+  const router = useRouter();
   const bottomPadding = Math.max(insets.bottom, Platform.OS === 'ios' ? 20 : 10);
   const tabHeight = 56 + bottomPadding;
 
@@ -59,6 +66,20 @@ export default function TabLayout() {
           title: 'Chat',
           tabBarIcon: ({ color, focused }) =>
             renderTabIcon(MessageSquare, color, focused),
+        }}
+      />
+      <Tabs.Screen
+        name="games"
+        options={{
+          title: 'Play',
+          tabBarIcon: ({ color, focused }) =>
+            renderTabIcon(Gamepad2, color, focused),
+        }}
+        listeners={{
+          tabPress: (e) => {
+            e.preventDefault();
+            router.push('/play' as any);
+          },
         }}
       />
       <Tabs.Screen
