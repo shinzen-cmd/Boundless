@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Boundless — A Quiet, Private Sanctuary for Two</title>
+  <meta name="description" content="Boundless is a warm, end-to-end encrypted sanctuary for long-distance couples. Share daily rituals, whisper notes, live heartbeats, couple games, and sealed letters.">
+  <meta name="theme-color" content="#BD5568">
+  <link rel="icon" type="image/png" href="assets/favicon.png">
+  <link rel="apple-touch-icon" href="assets/icon.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="site-header" id="site-header">
+    <div class="container nav-bar">
+      <a class="brand-mark" href="index.html" aria-label="Boundless home">
+        <img src="assets/icon.png" alt="Boundless emblem" width="38" height="38">
+        <span class="brand-wordmark">
+          <span class="brand-name">Boundless</span>
+          <span class="brand-sub">For two across any distance</span>
+        </span>
+      </a>
+
+      <nav class="nav-links" aria-label="Primary navigation">
+        <a href="#sanctuary">Sanctuary</a>
+        <a href="#rituals">Daily Rituals</a>
+        <a href="#games">Couple Games</a>
+        <a href="#privacy">Privacy</a>
+        <a href="#faq">FAQ</a>
+      </nav>
+
+      <div class="nav-actions">
+        <button type="button" class="btn btn--secondary btn--sm" data-open-waitlist="ios">iOS Waitlist</button>
+        <a class="btn btn--primary btn--sm" href="#download">Get Boundless</a>
+        <button type="button" class="nav-toggle" id="nav-toggle" aria-expanded="false" aria-label="Toggle navigation menu">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="4" y1="7" x2="20" y2="7"></line>
+            <line x1="4" y1="12" x2="20" y2="12"></line>
+            <line x1="4" y1="17" x2="20" y2="17"></line>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- Hero -->
+    <section class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <span class="eyebrow">
+            <span class="eyebrow-dot" aria-hidden="true"></span>
+            Private Couple Sanctuary — Release 1.6
+          </span>
+          <h1>A quiet, private <em>sanctuary</em> for two.</h1>
+          <p class="hero-lead">
+            Built for long-distance couples who want less noise and deeper closeness. Keep your daily rituals, end-to-end encrypted whispers, live heartbeats, couple games, and sealed letters in one calm, porcelain space kept strictly between you.
+          </p>
+
+          <div class="hero-ctas">
+            <a class="btn btn--primary" href="https://github.com/shinzen-cmd/Boundless/releases/latest" target="_blank" rel="noopener noreferrer">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3v12"></path>
+                <path d="m7 11 5 5 5-5"></path>
+                <path d="M5 20h14"></path>
+              </svg>
+              Download Android Release
+            </a>
+            <button type="button" class="btn btn--secondary" data-open-waitlist="ios">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M22 10.5V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v12c0 1.1.9 2 2 2h12.5"></path>
+                <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path>
+              </svg>
+              Join iOS TestFlight Waitlist
+            </button>
+            <a class="btn btn--ghost" href="#sanctuary">
+              Explore Features
+              <svg class="icon icon--sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 12h14"></path>
+                <path d="m12 5 7 7-7 7"></path>
+              </svg>
+            </a>
+          </div>
+
+          <div class="hero-assurances">
+            <div class="assurance-item">
+              <span class="assurance-title">
+                <svg class="icon icon--sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                </svg>
+                True E2EE
+              </span>
+              <span class="assurance-desc">X25519 + XSalsa20-Poly1305 on-device encryption.</span>
+            </div>
+            <div class="assurance-item">
+              <span class="assurance-title">
+                <svg class="icon icon--sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
+                </svg>
+                Zero Ads, Ever
+              </span>
+              <span class="assurance-desc">No feeds, no trackers, no outside noise.</span>
+            </div>
+            <div class="assurance-item">
+              <span class="assurance-title">
+                <svg class="icon icon--sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"></path>
+                </svg>
+                Gentle Streaks
+              </span>
+              <span class="assurance-desc">Daily warmth with a forgiving 4-hour grace window.</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="hero-stage">
+          <div class="hero-stationery-card" aria-label="Sanctuary correspondence preview">
+            <div class="stationery-ribbon">
+              <span>OUR PRIVATE SANCTUARY</span>
+              <strong>Day 412 Together</strong>
+            </div>
+
+            <div class="hero-mini-preview">
+              <div class="couple-portrait-band">
+                <div class="portrait-pair" aria-hidden="true">
+                  <div class="portrait-circle">C</div>
+                  <div class="portrait-circle portrait-circle--second">J</div>
+                </div>
+                <div class="portrait-meta">
+                  <h3>Clara &amp; Julian</h3>
+                  <p>London 9:14 PM — Toronto 4:14 PM</p>
+                </div>
+                <span class="countdown-pill">14 days to reunion</span>
+              </div>
+
+              <div class="note-excerpt">
+                <div class="note-excerpt-label">
+                  <span>Evening Love Jar Note</span>
+                  <span>Sealed until Sunday</span>
+                </div>
+                <p>"Saving a quiet corner table by the window for the morning your flight lands."</p>
+              </div>
+
+              <div class="rhythm-strip">
+                <span class="rhythm-streak">
+                  <svg class="icon icon--sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"></path>
+                  </svg>
+                  28-Day Rhythm Streak
+                </span>
+                <span class="rhythm-dots" aria-label="3 daily rituals completed">
+                  <span class="rhythm-dot"></span>
+                  <span class="rhythm-dot"></span>
+                  <span class="rhythm-dot"></span>
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive Phone Showcase -->
+    <section class="section section--tint" id="sanctuary">
+      <div class="container">
+        <div class="section-header">
+          <span class="eyebrow">
+            <span class="eyebrow-dot" aria-hidden="true"></span>
+            Inside the App
+          </span>
+          <h2>Crafted like stationery, alive in real time.</h2>
+          <p>
+            Select any screen below to explore how Boundless turns small moments across time zones into a calm shared routine.
+          </p>
+        </div>
+
+        <div class="showcase-grid">
+          <div class="screen-tabs" role="tablist" aria-label="Boundless app screens">
+            <button type="button" class="screen-tab is-active" role="tab" aria-selected="true" data-screen-tab="home">
+              <span class="screen-tab-icon">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M3 10.5 12 3l9 7.5"></path>
+                  <path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"></path>
+                </svg>
+              </span>
+              <span class="screen-tab-text">
+                <h3>Home Sanctuary &amp; Daily Rhythm Streak</h3>
+                <p>Warm portrait greeting, shared countdowns, daily check-in dots, and your partner's "What I Need Today" pulse.</p>
+              </span>
+            </button>
+
+            <button type="button" class="screen-tab" role="tab" aria-selected="false" data-screen-tab="chat">
+              <span class="screen-tab-icon">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+                </svg>
+              </span>
+              <span class="screen-tab-text">
+                <h3>E2EE Whisper &amp; Voice Chat</h3>
+                <p>Candlelit conversation bubbles, hold-to-reveal whisper notes, voice messages, and full-screen photo memories.</p>
+              </span>
+            </button>
+
+            <button type="button" class="screen-tab" role="tab" aria-selected="false" data-screen-tab="heartbeat">
+              <span class="screen-tab-icon">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
+                </svg>
+              </span>
+              <span class="screen-tab-text">
+                <h3>Hold-Together Live Heartbeat</h3>
+                <p>Rest your thumb on the porcelain orb at the same moment to feel synchronized haptic warmth across miles.</p>
+              </span>
+            </button>
+
+            <button type="button" class="screen-tab" role="tab" aria-selected="false" data-screen-tab="games">
+              <span class="screen-tab-icon">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="9"></circle>
+                  <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon>
+                </svg>
+              </span>
+              <span class="screen-tab-text">
+                <h3>Couple Games for Two</h3>
+                <p>Hearts &amp; Roses 3x3, Know Me Quiz, Alignment Deck, and Truth or Tender Dare — synced live between phones.</p>
+              </span>
+            </button>
+
+            <button type="button" class="screen-tab" role="tab" aria-selected="false" data-screen-tab="lovejar">
+              <span class="screen-tab-icon">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="5" width="18" height="14" rx="2"></rect>
+                  <path d="m3 7 9 6 9-6"></path>
+                </svg>
+              </span>
+              <span class="screen-tab-text">
+                <h3>Sealed Love Jar Letters &amp; Yearbook</h3>
+                <p>Time-locked envelopes sealed until a special morning, paired with a curated yearbook of pinned milestones.</p>
+              </span>
+            </button>
+          </div>
+
+          <div class="phone-stage">
+            <div class="phone-bezel">
+              <div class="phone-viewport">
+                <div class="phone-notch-bar">
+                  <span>9:14</span>
+                  <span class="phone-island" aria-hidden="true"></span>
+                  <span>E2EE</span>
+                </div>
+
+                <div class="phone-screen-body">
+                  <!-- Screen 1: Home -->
+                  <div class="phone-screen-panel is-active" data-screen-panel="home">
+                    <div class="m-card m-card--rose">
+                      <div class="m-label">Good Evening, Clara</div>
+                      <p class="m-serif">14 days until Toronto</p>
+                      <p class="m-sub">Julian checked in 12m ago — Feeling tender</p>
+                      <div class="m-chip-row">
+                        <span class="m-chip m-chip--active">Reassurance</span>
+                        <span class="m-chip">Quality time</span>
+                        <span class="m-chip">Quiet company</span>
+                      </div>
+                    </div>
+
+                    <div class="m-card">
+                      <div class="m-label">Daily Rhythm — 28 Days</div>
+                      <p class="m-serif">Today's Warmth</p>
+                      <p class="m-sub">Morning check-in, Daily Prompt, and Heartbeat complete.</p>
+                      <div class="m-chip-row">
+                        <span class="m-chip m-chip--active">Morning</span>
+                        <span class="m-chip m-chip--active">Prompt</span>
+                        <span class="m-chip">Night Note</span>
+                      </div>
+                    </div>
+
+                    <div class="m-card">
+                      <div class="m-label">Encrypted Daily Prompt</div>
+                      <p class="m-serif">What small ritual made you feel closest this week?</p>
+                      <p class="m-sub">Both answers reveal once you reply.</p>
+                    </div>
+                  </div>
+
+                  <!-- Screen 2: Chat -->
+                  <div class="phone-screen-panel" data-screen-panel="chat">
+                    <div class="m-card" style="display:flex;justify-content:space-between;align-items:center;">
+                      <div>
+                        <div class="m-label" style="margin-bottom:2px;">End-to-End Encrypted</div>
+                        <p class="m-serif" style="font-size:0.96rem;">Julian</p>
+                      </div>
+                      <span class="m-chip">Online now</span>
+                    </div>
+
+                    <div class="m-chat-bubble m-chat-bubble--partner">
+                      Just walked past the bakery you liked and immediately thought of your Sunday coffee order.
+                    </div>
+
+                    <div class="m-chat-bubble m-chat-bubble--me">
+                      Two weeks from tonight we go back together.
+                    </div>
+
+                    <div class="m-whisper-box">
+                      <span>Whisper Note — Hold to reveal</span>
+                      <svg class="icon icon--sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                        <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                      </svg>
+                    </div>
+
+                    <div class="m-voice-pill">
+                      <svg class="icon icon--sm" viewBox="0 0 24 24" fill="none" stroke="#BD5568" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polygon points="6 4 20 12 6 20 6 4"></polygon>
+                      </svg>
+                      <span>Voice Note — 0:24 — Goodnight before sleep</span>
+                    </div>
+                  </div>
+
+                  <!-- Screen 3: Heartbeat -->
+                  <div class="phone-screen-panel" data-screen-panel="heartbeat">
+                    <div class="m-card m-card--rose" style="text-align:center;padding:24px 14px;">
+                      <div class="m-label">Live Presence</div>
+                      <p class="m-serif" style="font-size:1.15rem;">Hold Together</p>
+                      <p class="m-sub">Julian is holding the orb with you</p>
+
+                      <svg viewBox="0 0 180 180" width="154" height="154" style="margin:16px auto 10px;" aria-label="Concentric heartbeat pulse illustration">
+                        <circle cx="90" cy="90" r="78" fill="none" stroke="#EED9DF" stroke-width="1.5" stroke-dasharray="4 4"></circle>
+                        <circle cx="90" cy="90" r="58" fill="#F9EAEF" stroke="#DFC0C9" stroke-width="1.5"></circle>
+                        <circle cx="90" cy="90" r="38" fill="#BD5568"></circle>
+                        <path d="M90 103s-14-9.1-14-18.6a7.8 7.8 0 0 1 14-4.7 7.8 7.8 0 0 1 14 4.7c0 9.5-14 18.6-14 18.6z" fill="#FFFFFF"></path>
+                      </svg>
+
+                      <span class="m-chip m-chip--active">Warmth synced — 72 bpm rhythm</span>
+                    </div>
+
+                    <div class="m-card" style="text-align:center;">
+                      <p class="m-sub" style="margin:0;">Tap once to send a soft pulse notification even when the app is closed.</p>
+                    </div>
+                  </div>
+
+                  <!-- Screen 4: Games -->
+                  <div class="phone-screen-panel" data-screen-panel="games">
+                    <div class="m-card">
+                      <div class="m-label">Hearts &amp; Roses — Round 3</div>
+                      <p class="m-serif">Clara's Turn</p>
+                      <div class="m-hearts-board" aria-label="Hearts and Roses 3 by 3 board">
+                        <div class="m-hearts-cell m-hearts-cell--win">H</div>
+                        <div class="m-hearts-cell m-hearts-cell--alt">R</div>
+                        <div class="m-hearts-cell"></div>
+                        <div class="m-hearts-cell m-hearts-cell--alt">R</div>
+                        <div class="m-hearts-cell m-hearts-cell--win">H</div>
+                        <div class="m-hearts-cell"></div>
+                        <div class="m-hearts-cell"></div>
+                        <div class="m-hearts-cell"></div>
+                        <div class="m-hearts-cell m-hearts-cell--win">H</div>
+                      </div>
+                    </div>
+
+                    <div class="m-card m-card--rose">
+                      <div class="m-label">Also in Play Room</div>
+                      <p class="m-sub" style="margin:0;">Know Me Quiz (88% match) — Alignment Deck — Truth or Tender Dare</p>
+                    </div>
+                  </div>
+
+                  <!-- Screen 5: Love Jar -->
+                  <div class="phone-screen-panel" data-screen-panel="lovejar">
+                    <div class="m-card m-card--rose">
+                      <div class="m-label">Love Jar &amp; Yearbook</div>
+                      <p class="m-serif">Sealed Keepsakes</p>
+                      <p class="m-sub">Write letters now and lock them until anniversaries or rainy days.</p>
+                    </div>
+
+                    <div class="m-envelope">
+                      <div>
+                        <div class="m-label" style="margin-bottom:2px;">Unlocks Dec 24</div>
+                        <p class="m-serif" style="font-size:0.94rem;">Open at the airport gate</p>
+                        <p class="m-sub">Sealed by Julian</p>
+                      </div>
+                      <span class="m-wax-seal" aria-hidden="true">
+                        <svg class="icon icon--sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                          <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                          <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                        </svg>
+                      </span>
+                    </div>
+
+                    <div class="m-envelope">
+                      <div>
+                        <div class="m-label" style="margin-bottom:2px;">Pinned in Yearbook</div>
+                        <p class="m-serif" style="font-size:0.94rem;">Our First Autumn Visit</p>
+                        <p class="m-sub">12 photos and 3 handwritten notes</p>
+                      </div>
+                      <span class="m-chip m-chip--active">Opened</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="phone-bottom-dock" aria-hidden="true">
+                  <span class="is-current">Home</span>
+                  <span>Chat</span>
+                  <span>Memories</span>
+                  <span>Settings</span>
+                </div>
+              </div>
+            </div>
+            <p class="phone-caption" id="phone-caption">Home Sanctuary — Daily Rhythm Streak, Reunion Countdown, and Mood Pulse</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Daily Rituals & Features Grid -->
+    <section class="section" id="rituals">
+      <div class="container">
+        <div class="section-header">
+          <span class="eyebrow">
+            <span class="eyebrow-dot" aria-hidden="true"></span>
+            Daily Rituals &amp; Keepsakes
+          </span>
+          <h2>Small, repeatable moments that keep you close.</h2>
+          <p>
+            Boundless is intentionally designed around gentle daily touchpoints rather than endless scrolling.
+          </p>
+        </div>
+
+        <div class="rituals-grid">
+          <article class="editorial-card">
+            <div class="card-icon-badge">
+              <svg class="icon icon--lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="4"></circle>
+                <path d="M12 2v2"></path>
+                <path d="M12 20v2"></path>
+                <path d="m4.93 4.93 1.41 1.41"></path>
+                <path d="m17.66 17.66 1.41 1.41"></path>
+                <path d="M2 12h2"></path>
+                <path d="M20 12h2"></path>
+              </svg>
+            </div>
+            <h3>Morning, Midday &amp; Night Check-ins</h3>
+            <p>Share how your day feels and pick what you need most today — reassurance, quality time, playfulness, or quiet company.</p>
+            <span class="card-meta">Syncs your partner's Love Language tag</span>
+          </article>
+
+          <article class="editorial-card">
+            <div class="card-icon-badge">
+              <svg class="icon icon--lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"></path>
+              </svg>
+            </div>
+            <h3>Forgiving Rhythm Streaks</h3>
+            <p>Keep your connection streak alive through check-ins, daily prompts, games, or heartbeats — with a kind 4-hour late-night grace window.</p>
+            <span class="card-meta">Built for real time-zone differences</span>
+          </article>
+
+          <article class="editorial-card">
+            <div class="card-icon-badge">
+              <svg class="icon icon--lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                <line x1="16" y1="2" x2="16" y2="6"></line>
+                <line x1="8" y1="2" x2="8" y2="6"></line>
+                <line x1="3" y1="10" x2="21" y2="10"></line>
+              </svg>
+            </div>
+            <h3>Shared Countdowns</h3>
+            <p>Track your next reunion alongside custom trip, anniversary, and milestone countdowns with gentle 7-day, 1-day, and morning reminders.</p>
+            <span class="card-meta">Visible right on Home &amp; Widgets</span>
+          </article>
+
+          <article class="editorial-card">
+            <div class="card-icon-badge">
+              <svg class="icon icon--lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 20h9"></path>
+                <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"></path>
+              </svg>
+            </div>
+            <h3>Handwritten Doodle Notes</h3>
+            <p>Sketch quick morning hearts, little inside jokes, or handwritten notes on a clean porcelain canvas and pin them to your shared feed.</p>
+            <span class="card-meta">Crisp vector ink on every screen</span>
+          </article>
+
+          <article class="editorial-card">
+            <div class="card-icon-badge">
+              <svg class="icon icon--lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M9 11l3 3L22 4"></path>
+                <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+              </svg>
+            </div>
+            <h3>Shared Bucket List</h3>
+            <p>Collect restaurants, weekend train trips, movies, and future Sunday rituals together, checking each one off when you reunite.</p>
+            <span class="card-meta">Real-time completion alerts</span>
+          </article>
+
+          <article class="editorial-card">
+            <div class="card-icon-badge">
+              <svg class="icon icon--lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                <polyline points="21 15 16 10 5 21"></polyline>
+              </svg>
+            </div>
+            <h3>Memory Album &amp; Yearbook</h3>
+            <p>Preserve your favorite photographs, captions, and pinned Love Jar letters in a quiet album and chronological relationship yearbook.</p>
+            <span class="card-meta">Persisted appreciation &amp; captions</span>
+          </article>
+
+          <article class="editorial-card editorial-card--wide">
+            <div style="display:flex;align-items:flex-start;gap:16px;">
+              <div class="card-icon-badge">
+                <svg class="icon icon--lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="7" y="2" width="10" height="20" rx="2" ry="2"></rect>
+                  <line x1="12" y1="18" x2="12.01" y2="18"></line>
+                </svg>
+              </div>
+              <div>
+                <h3>Under-the-Clock Home &amp; Lock Screen Mini Widgets</h3>
+                <p>Slim, low-clutter iOS and Android widgets tuck cleanly beneath your clock to show your partner's latest mood, distance, and reunion countdown at a glance.</p>
+              </div>
+            </div>
+            <a class="btn btn--secondary btn--sm" href="#download">See Release Details</a>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Couple Games Spotlight -->
+    <section class="section section--tint" id="games">
+      <div class="container">
+        <div class="section-header">
+          <span class="eyebrow">
+            <span class="eyebrow-dot" aria-hidden="true"></span>
+            Play Together
+          </span>
+          <h2>Four interactive games for late-night calls and quiet mornings.</h2>
+          <p>
+            Play live across time zones or take turns asynchronously whenever your day allows, alongside 40 curated deep conversation prompts.
+          </p>
+        </div>
+
+        <div class="games-grid">
+          <article class="game-card">
+            <div class="game-card-top">
+              <span class="game-tag">Live Turn Strategy</span>
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="#BD5568" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
+              </svg>
+            </div>
+            <h3>Hearts &amp; Roses 3x3</h3>
+            <p>A romantic turn-based 3x3 strategy board with instant win detection, multi-round scorekeeping, and soft push alerts when it is your move.</p>
+          </article>
+
+          <article class="game-card">
+            <div class="game-card-top">
+              <span class="game-tag">5-Round Matchup</span>
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="#BD5568" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10"></circle>
+                <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
+                <line x1="12" y1="17" x2="12.01" y2="17"></line>
+              </svg>
+            </div>
+            <h3>How Well Do You Know Me?</h3>
+            <p>Answer five intimate questions and predict your partner's picks. Once both submit, Boundless reveals your alignment percentage round by round.</p>
+          </article>
+
+          <article class="game-card">
+            <div class="game-card-top">
+              <span class="game-tag">8-Round Preference Deck</span>
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="#BD5568" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="2" y="7" width="14" height="14" rx="2"></rect>
+                <path d="M8 7V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-2"></path>
+              </svg>
+            </div>
+            <h3>Couples Alignment Deck</h3>
+            <p>Compare quiet Sunday coffee vs. spontaneous weekend train trips, handwritten letters vs. late-night voice notes, and send surprises straight to chat.</p>
+          </article>
+
+          <article class="game-card">
+            <div class="game-card-top">
+              <span class="game-tag">Truth or Tender Dare</span>
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="#BD5568" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                <polyline points="22 4 12 14.01 9 11.01"></polyline>
+              </svg>
+            </div>
+            <h3>Truth or Tender Dare</h3>
+            <p>Draw thoughtful truths or gentle long-distance dares, log your response or completion, share highlights to chat, and pass the turn back.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Privacy & E2EE Spotlight -->
+    <section class="section" id="privacy">
+      <div class="container">
+        <div class="privacy-spotlight">
+          <div>
+            <span class="eyebrow">
+              <span class="eyebrow-dot" aria-hidden="true"></span>
+              Zero-Knowledge Privacy
+            </span>
+            <h2 class="serif-title" style="font-size:clamp(1.85rem, 3vw, 2.45rem);margin:14px 0 14px;">
+              What you whisper stays strictly between the two of you.
+            </h2>
+            <p style="color:var(--ink-secondary);margin:0 0 18px;">
+              Intimate conversations, daily prompt answers, and sealed letters deserve real cryptography — not marketing promises. Boundless encrypts your private correspondence on your device before it ever leaves your hands.
+            </p>
+
+            <div class="safety-card">
+              <div class="m-label">Safety Number Verification</div>
+              <div class="safety-digits">48219 70431 19582 63047</div>
+              <p style="margin:0;font-size:0.84rem;color:var(--ink-secondary);">
+                Compare your shared Safety Number anytime in Settings to verify your one-to-one X25519 key pair.
+              </p>
+            </div>
+          </div>
+
+          <div class="privacy-pillars">
+            <div class="pillar-row">
+              <div class="card-icon-badge" style="width:40px;height:40px;">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                </svg>
+              </div>
+              <div>
+                <h4>X25519 + XSalsa20-Poly1305</h4>
+                <p>Messages and daily answers are encrypted with authenticated curve25519 shared secrets stored in device secure enclaves.</p>
+              </div>
+            </div>
+
+            <div class="pillar-row">
+              <div class="card-icon-badge" style="width:40px;height:40px;">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                </svg>
+              </div>
+              <div>
+                <h4>Biometric Lock &amp; Privacy Curtain</h4>
+                <p>Protect Boundless with Face ID, fingerprint unlock, or a private PIN — plus an automatic privacy curtain in your app switcher.</p>
+              </div>
+            </div>
+
+            <div class="pillar-row">
+              <div class="card-icon-badge" style="width:40px;height:40px;">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                  <circle cx="8.5" cy="7" r="4"></circle>
+                  <path d="M20 8v6"></path>
+                  <path d="M23 11h-6"></path>
+                </svg>
+              </div>
+              <div>
+                <h4>Single-Partner Pairing &amp; Full Control</h4>
+                <p>Link with one partner via a one-time pairing code. Rotate keys, unlink, or request full account deletion at any time.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section class="section section--tint" id="faq">
+      <div class="container">
+        <div class="section-header">
+          <span class="eyebrow">
+            <span class="eyebrow-dot" aria-hidden="true"></span>
+            Questions &amp; Answers
+          </span>
+          <h2>Thoughtful answers before you step inside.</h2>
+          <p>Everything couples usually ask before moving their shared space into Boundless.</p>
+        </div>
+
+        <div class="faq-list">
+          <div class="faq-item is-open">
+            <button type="button" class="faq-trigger" aria-expanded="true">
+              Is Boundless free of ads and third-party tracking?
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="6 9 12 15 18 9"></polyline>
+              </svg>
+            </button>
+            <div class="faq-panel">
+              Yes. Boundless has zero ad SDKs, zero behavioral profiling, and never sells or shares your messages, photos, or relationship details.
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button type="button" class="faq-trigger" aria-expanded="false">
+              How do we connect as a couple inside Boundless?
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="6 9 12 15 18 9"></polyline>
+              </svg>
+            </button>
+            <div class="faq-panel">
+              Sign in with email OTP or Google, share your one-time pairing code with your partner, and Boundless links your two accounts into a single private sanctuary while exchanging X25519 public keys automatically.
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button type="button" class="faq-trigger" aria-expanded="false">
+              What happens if we are in very different time zones?
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="6 9 12 15 18 9"></polyline>
+              </svg>
+            </button>
+            <div class="faq-panel">
+              Every daily ritual, streak, game round, and Love Jar letter works asynchronously as well as live. Streaks include a 4-hour late-night grace window so a busy evening never punishes your rhythm.
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button type="button" class="faq-trigger" aria-expanded="false">
+              Can we try Boundless before pairing both phones?
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="6 9 12 15 18 9"></polyline>
+              </svg>
+            </button>
+            <div class="faq-panel">
+              Yes. Boundless includes an offline-safe Demo Mode right from the welcome flow so you can explore the sanctuary, play couple games with a simulated partner turn, and test widgets immediately.
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button type="button" class="faq-trigger" aria-expanded="false">
+              Which devices are supported right now?
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="6 9 12 15 18 9"></polyline>
+              </svg>
+            </button>
+            <div class="faq-panel">
+              Android builds (v1.6.0) are available directly through our latest GitHub Release. iOS TestFlight invites are opening in curated batches via the waitlist on this page.
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button type="button" class="faq-trigger" aria-expanded="false">
+              Can we unlink or delete our data anytime?
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="6 9 12 15 18 9"></polyline>
+              </svg>
+            </button>
+            <div class="faq-panel">
+              Yes. You can unlink your partner directly inside Settings or write to support@boundlessapp.co for permanent removal of your account and shared records.
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Download / Waitlist CTA -->
+    <section class="section" id="download">
+      <div class="container">
+        <div class="cta-band">
+          <span class="eyebrow">
+            <span class="eyebrow-dot" aria-hidden="true"></span>
+            Step Into Your Sanctuary
+          </span>
+          <h2>Ready for a calmer way to stay close?</h2>
+          <p>
+            Download the latest Android release today or leave your email for the next iOS TestFlight invitation.
+          </p>
+          <div class="cta-actions">
+            <a class="btn btn--primary" href="https://github.com/shinzen-cmd/Boundless/releases/latest" target="_blank" rel="noopener noreferrer">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3v12"></path>
+                <path d="m7 11 5 5 5-5"></path>
+                <path d="M5 20h14"></path>
+              </svg>
+              Download Android APK (v1.6.0)
+            </a>
+            <button type="button" class="btn btn--secondary" data-open-waitlist="ios">
+              Join iOS TestFlight Waitlist
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <a class="brand-mark" href="index.html">
+          <img src="assets/icon.png" alt="Boundless icon" width="34" height="34">
+          <span class="brand-wordmark">
+            <span class="brand-name">Boundless</span>
+            <span class="brand-sub">Quiet closeness for two</span>
+          </span>
+        </a>
+
+        <div class="footer-links">
+          <a href="#sanctuary">Features</a>
+          <a href="#games">Couple Games</a>
+          <a href="privacy.html">Privacy Policy</a>
+          <a href="terms.html">Terms of Use</a>
+          <a href="mailto:support@boundlessapp.co">support@boundlessapp.co</a>
+        </div>
+      </div>
+
+      <div class="footer-note">
+        <span>Boundless v1.6.0 — Built with warm porcelain and dusty rose care.</span>
+        <span>End-to-end encrypted private couple space.</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Interactive Waitlist Modal -->
+  <div class="modal-backdrop" id="waitlist-modal" role="dialog" aria-modal="true" aria-labelledby="waitlist-title">
+    <div class="modal-dialog">
+      <button type="button" class="modal-close" id="waitlist-close" aria-label="Close waitlist dialog">
+        <svg class="icon icon--sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+
+      <span class="eyebrow">
+        <span class="eyebrow-dot" aria-hidden="true"></span>
+        Early Access Dispatch
+      </span>
+      <h3 id="waitlist-title">Join the Boundless Release List</h3>
+      <p>
+        Leave your email to receive the next iOS TestFlight invitation or release notes when new builds go live.
+      </p>
+
+      <form id="waitlist-form" novalidate>
+        <div class="form-field">
+          <label for="waitlist-email">Your Email Address</label>
+          <input id="waitlist-email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required>
+        </div>
+
+        <div class="form-field">
+          <label for="waitlist-platform">Preferred Platform</label>
+          <select id="waitlist-platform" name="platform">
+            <option value="ios">iOS TestFlight</option>
+            <option value="android">Android Release Notes</option>
+            <option value="both">Both iOS &amp; Android (mixed couple)</option>
+          </select>
+        </div>
+
+        <button type="submit" class="btn btn--primary" style="width:100%;">
+          Save My Invite Request
+        </button>
+
+        <div class="form-status" id="waitlist-status" role="status" aria-live="polite"></div>
+      </form>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

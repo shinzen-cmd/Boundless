@@ -13,6 +13,7 @@ import Constants from 'expo-constants';
 import * as Linking from 'expo-linking';
 import { DownloadCloud, Heart, RefreshCw, Wrench, X } from 'lucide-react-native';
 import { supabase } from '../lib/supabase/client';
+import { formatAppError } from '../lib/errors';
 import { THEME } from '../constants/theme';
 import releaseMeta from '../release.json';
 import { showToast } from './ui/Toast';
@@ -164,8 +165,8 @@ export function AppUpdateAndMaintenanceManager() {
 
     try {
       await Linking.openURL(url);
-    } catch {
-      showToast('Could not open the update download link.', 'error');
+    } catch (err) {
+      showToast(formatAppError(err), 'error');
     }
   };
 

@@ -15,7 +15,8 @@ import { router, useLocalSearchParams } from 'expo-router';
 import * as SecureStore from '../utils/storage';
 import { Mail, ArrowLeft, RotateCcw, CheckCircle2 } from 'lucide-react-native';
 import { supabase } from '../lib/supabase/client';
-import { apiRegister, formatSupabaseError } from '../lib/supabase/api';
+import { apiRegister } from '../lib/supabase/api';
+import { formatAppError } from '../lib/errors';
 import {
   notifySessionUpdated,
   registerForPushNotificationsAsync,
@@ -123,7 +124,7 @@ export default function VerifyScreen() {
         router.replace({ pathname: '/auth' as any, params: { step: 'pair' } });
       }
     } catch (err: any) {
-      showToast(formatSupabaseError(err), 'error', 4000);
+      showToast(formatAppError(err, 'auth'), 'error', 4000);
     } finally {
       setLoading(false);
     }
@@ -154,7 +155,7 @@ export default function VerifyScreen() {
       setOtp('');
       showToast(`Code sent to ${email}`, 'info');
     } catch (err: any) {
-      showToast(formatSupabaseError(err), 'error', 4000);
+      showToast(formatAppError(err, 'auth'), 'error', 4000);
     } finally {
       setResending(false);
     }

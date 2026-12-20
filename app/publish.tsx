@@ -15,7 +15,8 @@ import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import { Camera, Image as ImageIcon, X } from 'lucide-react-native';
 import { Image } from 'expo-image';
-import { apiPublishStatus, apiUploadFile, formatSupabaseError } from '../lib/supabase/api';
+import { apiPublishStatus, apiUploadFile } from '../lib/supabase/api';
+import { formatAppError } from '../lib/errors';
 import { THEME } from '../constants/theme';
 import { useDemoStore } from '../stores/useDemoStore';
 import { showToast } from '../components/ui/Toast';
@@ -43,27 +44,35 @@ export default function PublishScreen() {
   }, []);
 
   const pickImage = async () => {
-    const res = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      quality: 0.85,
-    });
-    if (!res.canceled && res.assets?.[0]) {
-      setImage(res.assets[0]);
+    try {
+      const res = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        quality: 0.85,
+      });
+      if (!res.canceled && res.assets?.[0]) {
+        setImage(res.assets[0]);
+      }
+    } catch (e: any) {
+      showToast(formatAppError(e, 'media'), 'error', 3600);
     }
   };
 
   const takePhoto = async () => {
-    const perm = await ImagePicker.requestCameraPermissionsAsync();
-    if (!perm.granted) {
-      showToast('Camera permission is required to capture a photo.', 'error');
-      return;
-    }
-    const res = await ImagePicker.launchCameraAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      quality: 0.85,
-    });
-    if (!res.canceled && res.assets?.[0]) {
-      setImage(res.assets[0]);
+    try {
+      const perm = await ImagePicker.requestCameraPermissionsAsync();
+      if (!perm.granted) {
+        showToast('Camera permission is required to capture a photo.', 'error');
+        return;
+      }
+      const res = await ImagePicker.launchCameraAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        quality: 0.85,
+      });
+      if (!res.canceled && res.assets?.[0]) {
+        setImage(res.assets[0]);
+      }
+    } catch (e: any) {
+      showToast(formatAppError(e, 'media'), 'error', 3600);
     }
   };
 
@@ -104,7 +113,7 @@ export default function PublishScreen() {
       showToast('Moment shared', 'success');
       router.back();
     } catch (e: any) {
-      showToast(formatSupabaseError(e), 'error', 4000);
+      showToast(formatAppError(e), 'error', 4000);
     } finally {
       setPublishing(false);
     }

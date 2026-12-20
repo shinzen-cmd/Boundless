@@ -8,6 +8,7 @@ import Animated, {
   withTiming,
   Easing,
 } from 'react-native-reanimated';
+import { THEME } from '../../constants/theme';
 
 export interface SkeletonProps {
   width?: DimensionValue;
@@ -32,18 +33,18 @@ export const Skeleton: React.FC<SkeletonProps> & {
   className = '',
   style,
 }) => {
-  const opacity = useSharedValue(0.35);
+  const opacity = useSharedValue(0.45);
 
   useEffect(() => {
     opacity.value = withRepeat(
       withSequence(
-        withTiming(0.85, { duration: 800, easing: Easing.inOut(Easing.ease) }),
-        withTiming(0.35, { duration: 800, easing: Easing.inOut(Easing.ease) })
+        withTiming(0.9, { duration: 800, easing: Easing.inOut(Easing.ease) }),
+        withTiming(0.45, { duration: 800, easing: Easing.inOut(Easing.ease) })
       ),
       -1,
       true
     );
-  }, []);
+  }, [opacity]);
 
   const animatedStyle = useAnimatedStyle(() => ({
     opacity: opacity.value,
@@ -59,17 +60,16 @@ export const Skeleton: React.FC<SkeletonProps> & {
           width,
           height: effectiveHeight,
           borderRadius: effectiveRadius,
-          backgroundColor: '#25222E', // Subtle dark romantic tone
+          backgroundColor: THEME.colors.surfaceMuted,
         },
         animatedStyle,
         style,
       ]}
-      className={`overflow-hidden border border-white/5 ${className}`}
+      className={`overflow-hidden border border-[#EED9DF] ${className}`}
     />
   );
 };
 
-// Sub-component: SkeletonText
 function SkeletonText({
   lines = 2,
   lineHeight = 14,
@@ -98,7 +98,6 @@ function SkeletonText({
   );
 }
 
-// Sub-component: SkeletonAvatar
 function SkeletonAvatar({
   size = 44,
   className = '',
@@ -109,7 +108,6 @@ function SkeletonAvatar({
   return <Skeleton width={size} height={size} circle className={className} />;
 }
 
-// Sub-component: SkeletonCard
 function SkeletonCard({
   className = '',
 }: {
@@ -117,7 +115,7 @@ function SkeletonCard({
 }) {
   return (
     <View
-      className={`w-full p-4 rounded-3xl bg-white border border-[#FED7D7] mb-3 ${className}`}
+      className={`w-full p-4 rounded-[18px] bg-white border border-[#EED9DF] mb-3 ${className}`}
     >
       <View className="flex-row items-center mb-3">
         <SkeletonAvatar size={40} className="mr-3" />
@@ -131,7 +129,6 @@ function SkeletonCard({
   );
 }
 
-// Sub-component: SkeletonList
 function SkeletonList({
   count = 3,
   className = '',

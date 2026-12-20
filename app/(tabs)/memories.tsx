@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -6,6 +6,7 @@ import {
   StyleSheet,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useLocalSearchParams } from 'expo-router';
 import { THEME } from '../../constants/theme';
 import LettersScreen from './lovejar';
 import { SharedAlbumView } from '../../components/memories/SharedAlbumView';
@@ -13,9 +14,25 @@ import { YearbookView } from '../../components/memories/YearbookView';
 
 type MemoriesSection = 'letters' | 'album' | 'yearbook';
 
+function normalizeSection(raw?: string): MemoriesSection {
+  if (raw === 'album' || raw === 'yearbook' || raw === 'letters') {
+    return raw;
+  }
+  return 'letters';
+}
+
 export default function MemoriesScreen() {
   const insets = useSafeAreaInsets();
-  const [section, setSection] = useState<MemoriesSection>('letters');
+  const params = useLocalSearchParams<{ section?: string }>();
+  const [section, setSection] = useState<MemoriesSection>(() =>
+    normalizeSection(params.section)
+  );
+
+  useEffect(() => {
+    if (params.section) {
+      setSection(normalizeSection(params.section));
+    }
+  }, [params.section]);
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top + 14 }]}>

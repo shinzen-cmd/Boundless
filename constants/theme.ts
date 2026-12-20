@@ -2,9 +2,9 @@ import { Platform } from 'react-native';
 
 export const THEME = {
   colors: {
-    bg: '#FBF2F4',           // Soft candlelit petal blush canvas
+    bg: '#FDF8F8',           // Warm porcelain canvas
     webBackdrop: '#F0DEE2',  // Warm muted rose studio surround
-    surface: '#FFFDFD',      // Warm silk porcelain white cards
+    surface: '#FFFFFF',      // Crisp porcelain white cards
     surfaceMuted: '#F5E6EA', // Dusty blush inputs & chips
     surfaceWarm: '#F9EAEF',  // Pressed-rose stationery for envelopes
     ink: '#2A1C20',          // Deep rose-espresso primary text

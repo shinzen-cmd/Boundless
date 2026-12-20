@@ -15,7 +15,9 @@ import { ArrowLeft, Heart } from 'lucide-react-native';
 import * as SecureStore from '../utils/storage';
 import { supabase } from '../lib/supabase/client';
 import { apiGetMe, apiSendPing } from '../lib/supabase/api';
+import { formatAppError } from '../lib/errors';
 import { useDemoStore } from '../stores/useDemoStore';
+import { useEngagementStore } from '../stores/useEngagementStore';
 import { THEME } from '../constants/theme';
 import { showToast } from '../components/ui/Toast';
 
@@ -39,6 +41,10 @@ export default function HeartbeatScreen() {
   const orbScale = useRef(new Animated.Value(1)).current;
 
   const addDemoPing = useDemoStore((state) => state.addPing);
+  const recordDemoCheckin = useDemoStore((state) => state.recordDailyCheckin);
+  const recordEngagementCheckin = useEngagementStore(
+    (state) => state.recordRitualCheckin
+  );
   const useNativeDriver = Platform.OS !== 'web';
 
   useEffect(() => {
@@ -197,10 +203,23 @@ export default function HeartbeatScreen() {
     };
     if (isDemo) {
       addDemoPing(ping);
+      recordDemoCheckin({ ritualType: 'heartbeat' });
+      showToast(`Pulse sent to ${partnerName}`, 'love');
     } else {
-      apiSendPing(user.id, partnerId, user?.name).catch(() => {});
+      recordEngagementCheckin({
+        userId: user.id,
+        partnerId,
+        ritualType: 'heartbeat',
+        senderName: user?.name,
+      }).catch(() => {});
+      apiSendPing(user.id, partnerId, user?.name)
+        .then(() => {
+          showToast(`Pulse sent to ${partnerName}`, 'love');
+        })
+        .catch((err) => {
+          showToast(formatAppError(err), 'error', 3600);
+        });
     }
-    showToast(`Pulse sent to ${partnerName}`, 'love');
   };
 
   return (

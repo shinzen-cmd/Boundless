@@ -1,7 +1,27 @@
 import { Platform } from 'react-native';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
+import {
+  BoundlessNotificationData,
+  BoundlessNotificationType,
+  NotificationRouteTarget,
+  getRouteForNotification,
+  resolveNotificationChannel,
+} from '../lib/notificationRouting';
+import { formatAppError } from '../lib/errors';
+import { setupAndroidNotificationChannels } from '../lib/notifications';
 
-const isExpoGo = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
+export {
+  getRouteForNotification,
+  resolveNotificationChannel,
+};
+export type {
+  BoundlessNotificationData,
+  BoundlessNotificationType,
+  NotificationRouteTarget,
+};
+
+const isExpoGo =
+  Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
 const isUnsupportedEnv =
   Platform.OS === 'web' || (Platform.OS === 'android' && isExpoGo);
 
@@ -19,22 +39,19 @@ if (!isUnsupportedEnv) {
       }),
     });
   } catch (e) {
-    console.warn('[Notifications] Could not load expo-notifications in utils:', e);
+    console.warn(
+      '[Notifications] Could not load expo-notifications in utils:',
+      formatAppError(e)
+    );
   }
 }
 
 export async function registerForLocalNotifications(): Promise<boolean> {
   if (isUnsupportedEnv || !Notifications) return false;
-  if (Platform.OS === 'android') {
-    await Notifications.setNotificationChannelAsync('default', {
-      name: 'General',
-      importance: Notifications.AndroidImportance.HIGH,
-      vibrationPattern: [0, 200, 150, 200],
-      lightColor: '#BD5568',
-    });
-  }
+  await setupAndroidNotificationChannels();
 
-  const { status: existingStatus } = await Notifications.getPermissionsAsync();
+  const { status: existingStatus } =
+    await Notifications.getPermissionsAsync();
   let finalStatus = existingStatus;
 
   if (existingStatus !== 'granted') {
@@ -62,24 +79,9 @@ export async function registerTokenWithBackend(
   // Handled during push registration
 }
 
-export function getRouteForNotification(notification: any): string | null {
-  const type = notification?.request?.content?.data?.type;
-  if (type === 'chat' || type === 'message') return '/(tabs)/chat';
-  if (type === 'love_jar') return '/(tabs)/memories';
-  if (type === 'ping') return '/heartbeat';
-  if (
-    type === 'status' ||
-    type === 'like' ||
-    type === 'mood' ||
-    type === 'daily_question'
-  ) {
-    return '/(tabs)/home';
-  }
-  return null;
-}
-
 export async function scheduleDailyQuestionReminder(): Promise<void> {
   if (!Notifications || isUnsupportedEnv) return;
+  const channelId = resolveNotificationChannel('daily_question');
   try {
     const scheduled = await Notifications.getAllScheduledNotificationsAsync();
     for (const item of scheduled || []) {
@@ -97,10 +99,43 @@ export async function scheduleDailyQuestionReminder(): Promise<void> {
         type: Notifications.SchedulableTriggerInputTypes?.DAILY ?? 'daily',
         hour: 9,
         minute: 0,
+        ...(Platform.OS === 'android' ? { channelId } : {}),
       } as any,
     });
   } catch (e) {
-    console.warn('Failed to schedule daily reminder:', e);
+    console.warn('Failed to schedule daily reminder:', formatAppError(e));
+  }
+}
+
+export async function scheduleEveningCheckinReminder(): Promise<void> {
+  if (!Notifications || isUnsupportedEnv) return;
+  const channelId = resolveNotificationChannel('daily_checkin');
+  try {
+    const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+    for (const item of scheduled || []) {
+      if (item?.content?.data?.type === 'daily_checkin') {
+        await Notifications.cancelScheduledNotificationAsync(item.identifier);
+      }
+    }
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title: 'Evening check-in',
+        body: 'Share a quiet goodnight line and keep your daily rhythm alive.',
+        sound: 'default',
+        data: { type: 'daily_checkin' },
+      },
+      trigger: {
+        type: Notifications.SchedulableTriggerInputTypes?.DAILY ?? 'daily',
+        hour: 20,
+        minute: 30,
+        ...(Platform.OS === 'android' ? { channelId } : {}),
+      } as any,
+    });
+  } catch (e) {
+    console.warn(
+      'Failed to schedule evening check-in reminder:',
+      formatAppError(e)
+    );
   }
 }
 
@@ -108,6 +143,7 @@ export async function sendMissYouLocalNotification(
   partnerName: string
 ): Promise<void> {
   if (!Notifications || isUnsupportedEnv) return;
+  const channelId = resolveNotificationChannel('ping');
   try {
     await Notifications.scheduleNotificationAsync({
       content: {
@@ -116,10 +152,10 @@ export async function sendMissYouLocalNotification(
         sound: 'default',
         data: { type: 'ping' },
       },
-      trigger: null,
+      trigger: Platform.OS === 'android' ? { channelId } : null,
     });
   } catch (e) {
-    console.warn('Failed to trigger local ping:', e);
+    console.warn('Failed to trigger local ping:', formatAppError(e));
   }
 }
 
@@ -127,6 +163,7 @@ export async function scheduleReunionReminders(
   reunionDateStr?: string | null
 ): Promise<void> {
   if (!Notifications || isUnsupportedEnv) return;
+  const channelId = resolveNotificationChannel('reunion_reminder');
   try {
     const scheduled = await Notifications.getAllScheduledNotificationsAsync();
     for (const item of scheduled || []) {
@@ -172,12 +209,13 @@ export async function scheduleReunionReminders(
           trigger: {
             type: Notifications.SchedulableTriggerInputTypes?.DATE ?? 'date',
             date: fireAt,
+            ...(Platform.OS === 'android' ? { channelId } : {}),
           } as any,
         });
       }
     }
   } catch (e) {
-    console.warn('Failed to schedule reunion reminders:', e);
+    console.warn('Failed to schedule reunion reminders:', formatAppError(e));
   }
 }
 

@@ -4,6 +4,7 @@
 
 RCT_EXTERN_METHOD(updateWidgetData:(NSString *)jsonPayload)
 RCT_EXTERN_METHOD(refreshWidgets)
+RCT_EXTERN_METHOD(syncWidgetsFromServer)
 RCT_EXTERN_METHOD(clearWidgetData)
 
 @end

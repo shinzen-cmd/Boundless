@@ -50,8 +50,8 @@ import {
   apiUpdateMessageReaction,
   apiUploadFile,
   apiMarkMessagesRead,
-  formatSupabaseError,
 } from '../../lib/supabase/api';
+import { formatAppError } from '../../lib/errors';
 import { supabase } from '../../lib/supabase/client';
 import { THEME } from '../../constants/theme';
 import { useDemoStore } from '../../stores/useDemoStore';
@@ -309,48 +309,52 @@ export default function ChatScreen() {
       });
       refetchMessages();
     } catch (e: any) {
-      showToast(formatSupabaseError(e), 'error', 4000);
+      showToast(formatAppError(e), 'error', 4000);
     }
   };
 
   // Send Image Message
   const handlePickImage = async () => {
     if (!currentUser?.id || !me?.partner_id || uploadingImage) return;
-    const res = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      quality: 0.8,
-    });
+    try {
+      const res = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        quality: 0.8,
+      });
 
-    if (!res.canceled && res.assets?.[0]) {
-      if (isDemo) {
-        addDemoMessage({
-          id: `demo-msg-${Date.now()}`,
-          sender_id: currentUser.id,
-          receiver_id: me.partner_id,
-          imageUrl: res.assets[0].uri,
-          reactions: [],
-          created_at: new Date().toISOString(),
-        });
-        return;
-      }
-
-      setUploadingImage(true);
-      try {
-        const url = await apiUploadFile('photos', res.assets[0].uri, 'image/jpeg');
-        if (url) {
-          await apiSendMessage({
-            senderId: currentUser.id,
-            receiverId: me.partner_id,
-            imageUrl: url,
-            senderName: currentUser.name,
+      if (!res.canceled && res.assets?.[0]) {
+        if (isDemo) {
+          addDemoMessage({
+            id: `demo-msg-${Date.now()}`,
+            sender_id: currentUser.id,
+            receiver_id: me.partner_id,
+            imageUrl: res.assets[0].uri,
+            reactions: [],
+            created_at: new Date().toISOString(),
           });
-          refetchMessages();
+          return;
         }
-      } catch (e: any) {
-        showToast(formatSupabaseError(e), 'error', 4000);
-      } finally {
-        setUploadingImage(false);
+
+        setUploadingImage(true);
+        try {
+          const url = await apiUploadFile('photos', res.assets[0].uri, 'image/jpeg');
+          if (url) {
+            await apiSendMessage({
+              senderId: currentUser.id,
+              receiverId: me.partner_id,
+              imageUrl: url,
+              senderName: currentUser.name,
+            });
+            refetchMessages();
+          }
+        } catch (e: any) {
+          showToast(formatAppError(e, 'storage'), 'error', 4000);
+        } finally {
+          setUploadingImage(false);
+        }
       }
+    } catch (e: any) {
+      showToast(formatAppError(e, 'media'), 'error', 4000);
     }
   };
 
@@ -403,8 +407,8 @@ export default function ChatScreen() {
         setRecordingSeconds((sec) => sec + 1);
       }, 1000);
     } catch (e: any) {
-      console.warn('Record start error:', e);
-      showToast('Could not start voice recording.', 'error');
+      console.warn('Record start error:', formatAppError(e, 'media'));
+      showToast(formatAppError(e, 'media'), 'error', 3600);
     }
   };
 
@@ -458,7 +462,7 @@ export default function ChatScreen() {
         }
       }
     } catch (e: any) {
-      showToast(formatSupabaseError(e), 'error', 4000);
+      showToast(formatAppError(e, 'media'), 'error', 4000);
     }
   };
 
@@ -523,7 +527,8 @@ export default function ChatScreen() {
         });
       }
     } catch (e: any) {
-      console.warn('Audio play error:', e);
+      console.warn('Audio play error:', formatAppError(e, 'media'));
+      showToast(formatAppError(e, 'media'), 'error', 3200);
       setPlayingAudioId(null);
     }
   };
@@ -544,8 +549,9 @@ export default function ChatScreen() {
       await apiUpdateMessageReaction(targetId, updated);
       setSelectedMsgForReaction(null);
       refetchMessages();
-    } catch {
+    } catch (e: any) {
       setSelectedMsgForReaction(null);
+      showToast(formatAppError(e), 'error', 3600);
     }
   };
 

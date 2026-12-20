@@ -21,6 +21,7 @@
     "node_modules",
     "android",
     "ios",
-    "ios-widgets"
+    "ios-widgets",
+    "web-promo"
   ]
 }

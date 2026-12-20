@@ -15,6 +15,10 @@ public struct BoundlessWidgetPayload: Codable {
   public var latestPhotoTime: String?
   public var lastPulseTime: String?
   public var isPaired: Bool?
+  public var userId: String?
+  public var partnerId: String?
+  public var supabaseUrl: String?
+  public var supabaseAnonKey: String?
 
   public init() {}
 }

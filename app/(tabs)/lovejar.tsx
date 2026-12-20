@@ -42,8 +42,8 @@ import {
   apiOpenLoveJarNote,
   apiTogglePinLoveJarNote,
   apiDeleteLoveJarNote,
-  formatSupabaseError,
 } from '../../lib/supabase/api';
+import { formatAppError } from '../../lib/errors';
 import { THEME } from '../../constants/theme';
 import { stripEmojis } from '../../utils/demoUser';
 import { useDemoStore } from '../../stores/useDemoStore';
@@ -191,7 +191,7 @@ export default function LettersScreen({ embedded = false }: { embedded?: boolean
       );
       queryClient.invalidateQueries({ queryKey: ['loveJar'] });
     } catch (e: any) {
-      showToast(formatSupabaseError(e), 'error', 4000);
+      showToast(formatAppError(e), 'error', 4000);
     } finally {
       setSending(false);
     }
@@ -243,7 +243,9 @@ export default function LettersScreen({ embedded = false }: { embedded?: boolean
       toggleDemoPinNote(noteItem.id);
       return;
     }
-    apiTogglePinLoveJarNote(noteItem.id, nextPinned).catch(() => {});
+    apiTogglePinLoveJarNote(noteItem.id, nextPinned).catch((e) =>
+      showToast(formatAppError(e), 'error', 3600)
+    );
   };
 
   const handleDeleteNote = (noteId: string) => {
@@ -258,7 +260,7 @@ export default function LettersScreen({ embedded = false }: { embedded?: boolean
         refetch();
         showToast('Letter removed', 'info');
       } catch (e: any) {
-        showToast(formatSupabaseError(e), 'error', 4000);
+        showToast(formatAppError(e), 'error', 4000);
       }
     };
 

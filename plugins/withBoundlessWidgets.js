@@ -1,11 +1,14 @@
-const { withEntitlementsPlist } = require('@expo/config-plugins');
+const {
+  withEntitlementsPlist,
+  withAndroidManifest,
+} = require('@expo/config-plugins');
 
 /**
- * Adds the App Group entitlement (`group.com.boundless.app`) to iOS builds
- * so Boundless and its SwiftUI WidgetKit extension can share state.
+ * Configures iOS App Group (`group.com.boundless.app`) for WidgetKit state sharing
+ * and hardens Android manifest backup behavior without touching notification metadata.
  */
 module.exports = function withBoundlessWidgets(config) {
-  return withEntitlementsPlist(config, (modConfig) => {
+  let nextConfig = withEntitlementsPlist(config, (modConfig) => {
     const groups = modConfig.modResults['com.apple.security.application-groups'] || [];
     if (!groups.includes('group.com.boundless.app')) {
       groups.push('group.com.boundless.app');
@@ -13,4 +16,16 @@ module.exports = function withBoundlessWidgets(config) {
     modConfig.modResults['com.apple.security.application-groups'] = groups;
     return modConfig;
   });
+
+  nextConfig = withAndroidManifest(nextConfig, (modConfig) => {
+    const manifest = modConfig.modResults;
+    const applications = manifest?.manifest?.application;
+    if (Array.isArray(applications) && applications.length > 0) {
+      applications[0].$ = applications[0].$ || {};
+      applications[0].$['android:allowBackup'] = 'false';
+    }
+    return modConfig;
+  });
+
+  return nextConfig;
 };

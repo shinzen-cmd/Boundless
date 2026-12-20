@@ -1,6 +1,13 @@
-import { supabase } from './client';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as FileSystem from 'expo-file-system/legacy';
+import { supabase } from './client';
 import { sendNotificationToPartner } from '../notifications';
+import {
+  classifyAppError,
+  formatAppError,
+  formatSupabaseError,
+  isMissingSchemaError,
+} from '../errors';
 import {
   computeSafetyNumber,
   decryptE2E,
@@ -14,131 +21,95 @@ import {
   getOrCreateIdentityKeyPair,
   getStoredIdentityKeyPair,
 } from '../encryption/storage';
+import {
+  CoupleCountdownRecord,
+  CoupleStreakRecord,
+  DailyCheckinRecord,
+  RitualType,
+  computeStreakUpdate,
+  getCoupleKey,
+  getLocalDateKey,
+} from '../engagement/streaks';
+import {
+  GameSessionRecord,
+  HeartsGridState,
+  InteractiveGameType,
+  KnowMeQuizState,
+  ThisOrThatState,
+  TruthDareState,
+  applyHeartsGridMove,
+  applyTruthDareTurn,
+  createInitialGameSession,
+  mergeConcurrentGameState,
+  resetHeartsGridRound,
+  submitKnowMeQuizAnswers,
+  submitThisOrThatAnswers,
+} from '../games/engine';
+
+export {
+  classifyAppError,
+  formatAppError,
+  formatSupabaseError,
+  isMissingSchemaError,
+};
 
 const PAIRING_CODE_TTL_MS = 24 * 60 * 60 * 1000;
+const FALLBACK_MEMORY = new Map<string, string>();
+const STREAK_MILESTONES = new Set([3, 7, 14, 21, 30, 50, 100, 180, 365]);
+let lastBucketFallbackKey: string | null = null;
+let lastAlbumFallbackKey: string | null = null;
+let lastLoveJarUserId: string | null = null;
 
 function getNextCodeExpiry(): string {
   return new Date(Date.now() + PAIRING_CODE_TTL_MS).toISOString();
 }
 
-export function formatSupabaseError(err: any): string {
-  const raw = String(err?.message || err || '').trim();
-  const lower = raw.toLowerCase();
+async function readLocalFallback<T>(key: string, fallback: T): Promise<T> {
+  try {
+    const raw = await AsyncStorage.getItem(key);
+    if (raw) return JSON.parse(raw) as T;
+  } catch {
+    // fallback to memory map below
+  }
+  const mem = FALLBACK_MEMORY.get(key);
+  if (mem) {
+    try {
+      return JSON.parse(mem) as T;
+    } catch {
+      // ignore
+    }
+  }
+  return fallback;
+}
 
-  if (
-    lower.includes('provider is not enabled') ||
-    lower.includes('unsupported provider')
-  ) {
-    return 'Google Sign-In is currently unavailable. Please try email sign-in.';
+async function writeLocalFallback<T>(key: string, value: T): Promise<void> {
+  const serialized = JSON.stringify(value);
+  FALLBACK_MEMORY.set(key, serialized);
+  try {
+    await AsyncStorage.setItem(key, serialized);
+  } catch {
+    // non-fatal
   }
-  if (
-    lower.includes('access_denied') ||
-    lower.includes('cancelled') ||
-    lower.includes('canceled')
-  ) {
-    return 'Sign-in was cancelled.';
-  }
-  if (
-    lower.includes('rate limit') ||
-    lower.includes('for security purposes') ||
-    lower.includes('over_email_send_rate_limit') ||
-    lower.includes('too many requests') ||
-    lower.includes('429')
-  ) {
-    return 'Please wait a moment before requesting another code.';
-  }
-  if (
-    lower.includes('token has expired') ||
-    lower.includes('otp_expired') ||
-    lower.includes('invalid token') ||
-    lower.includes('invalid_otp') ||
-    lower.includes('expired or invalid') ||
-    lower.includes('verification code')
-  ) {
-    return 'That code is invalid or expired. Request a fresh one and try again.';
-  }
-  if (
-    lower.includes('error sending') ||
-    lower.includes('smtp') ||
-    lower.includes('unexpected_failure') ||
-    lower.includes('mail')
-  ) {
-    return 'We could not deliver the verification email right now. Check your address or try Continue with Google.';
-  }
-  if (
-    lower.includes('invalid email') ||
-    lower.includes('unable to validate email')
-  ) {
-    return 'Please enter a valid email address.';
-  }
-  if (
-    lower.includes('already registered') ||
-    lower.includes('duplicate key') ||
-    lower.includes('23505')
-  ) {
-    return 'An account with this email already exists. Try signing in instead.';
-  }
-  if (
-    lower.includes('row-level security') ||
-    lower.includes('permission denied') ||
-    lower.includes('42501') ||
-    lower.includes('jwt') ||
-    lower.includes('unauthorized') ||
-    lower.includes('401')
-  ) {
-    return 'Your session expired. Please sign in again to continue.';
-  }
-  if (
-    lower.includes('pgrst116') ||
-    lower.includes('multiple (or no) rows')
-  ) {
-    return 'We could not find that record right now. Please refresh and try again.';
-  }
-  if (
-    lower.includes('does not exist') ||
-    lower.includes('42p01') ||
-    lower.includes('42703') ||
-    lower.includes('schema cache')
-  ) {
-    return 'This feature is still syncing on your server. Please update your database schema.';
-  }
-  if (
-    lower.includes('bucket not found') ||
-    lower.includes('payload too large') ||
-    lower.includes('413') ||
-    lower.includes('storage')
-  ) {
-    return 'Could not upload that photo. Try a smaller image and check your connection.';
-  }
-  if (
-    lower.includes('failed to fetch') ||
-    lower.includes('network request failed') ||
-    lower.includes('unable to resolve host') ||
-    lower.includes('enotfound') ||
-    lower.includes('getaddrinfo') ||
-    lower.includes('network error') ||
-    lower.includes('fetch failed') ||
-    lower.includes('timeout') ||
-    lower.includes('aborted')
-  ) {
-    return 'Could not reach Boundless right now. Check your internet connection and try again.';
-  }
+}
 
-  const cleaned = raw
-    .replace(/^(AuthApiError|PostgrestError|StorageApiError|FunctionsHttpError|Error):\s*/i, '')
-    .trim();
-
-  if (
-    !cleaned ||
-    cleaned.length > 140 ||
-    cleaned.startsWith('{') ||
-    cleaned.includes('SQL') ||
-    cleaned.includes('PGRST')
-  ) {
-    return 'Something went wrong. Please try again.';
+async function getFallbackKeysByPrefix(
+  prefix: string,
+  preferredKey?: string | null
+): Promise<string[]> {
+  const keys = new Set<string>();
+  if (preferredKey) keys.add(preferredKey);
+  for (const k of FALLBACK_MEMORY.keys()) {
+    if (k.startsWith(prefix)) keys.add(k);
   }
-
-  return cleaned;
+  try {
+    const allKeys = await AsyncStorage.getAllKeys();
+    for (const k of allKeys) {
+      if (k.startsWith(prefix)) keys.add(k);
+    }
+  } catch {
+    // non-fatal
+  }
+  return Array.from(keys);
 }
 
 export interface AppUser {
@@ -154,6 +125,8 @@ export interface AppUser {
   partner_home_city?: string | null;
   partner_last_seen?: string | null;
   partner_mood?: string | null;
+  partner_need_today?: string | null;
+  partner_love_language?: string | null;
   partner_public_key?: string | null;
   public_key?: string | null;
   link_broken?: boolean;
@@ -165,6 +138,8 @@ export interface AppUser {
   last_seen_together_at?: string | null;
   mood?: string | null;
   mood_updated_at?: string | null;
+  need_today?: string | null;
+  love_language?: string | null;
   expo_push_token?: string | null;
   last_seen?: string;
   created_at?: string;
@@ -232,7 +207,7 @@ export async function apiSendOtp(email: string): Promise<void> {
     },
   });
   if (error) {
-    throw new Error(error.message || 'Failed to send verification code');
+    throw new Error(formatAppError(error, 'auth'));
   }
 }
 
@@ -252,7 +227,10 @@ export async function apiVerifyOtp(
 
   if (authError || !authData.user) {
     throw new Error(
-      authError?.message || 'Invalid or expired 6-digit verification code'
+      formatAppError(
+        authError || new Error('Invalid or expired 6-digit verification code'),
+        'auth'
+      )
     );
   }
 
@@ -263,7 +241,11 @@ export async function apiVerifyOtp(
     .maybeSingle();
 
   if (existingUser) {
-    if (name && name.trim() && (!existingUser.name || existingUser.name === 'User')) {
+    if (
+      name &&
+      name.trim() &&
+      (!existingUser.name || existingUser.name === 'User')
+    ) {
       await supabase
         .from('users')
         .update({ name: name.trim() })
@@ -283,7 +265,8 @@ export async function apiRegister(
 ): Promise<AppUser> {
   const cleanEmail = email.trim().toLowerCase();
   const cleanName = name.trim();
-  const tz = timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  const tz =
+    timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 
   const { data: existingUser } = await supabase
     .from('users')
@@ -318,7 +301,7 @@ export async function apiRegister(
     .select()
     .single();
 
-  if (insertRes.error) {
+  if (insertRes.error && isMissingSchemaError(insertRes.error)) {
     insertRes = await supabase
       .from('users')
       .insert([
@@ -335,7 +318,12 @@ export async function apiRegister(
   }
 
   if (insertRes.error || !insertRes.data) {
-    throw new Error(insertRes.error?.message || 'Failed to register account');
+    throw new Error(
+      formatAppError(
+        insertRes.error || new Error('Failed to register account'),
+        'auth'
+      )
+    );
   }
 
   await ensureUserIdentityKey(insertRes.data.id);
@@ -366,7 +354,7 @@ export async function apiRotatePairingCode(
       .single();
 
     if (fallback.error || !fallback.data) {
-      throw new Error(formatSupabaseError(fallback.error));
+      throw new Error(formatAppError(fallback.error));
     }
     return {
       pairing_code: fallback.data.pairing_code,
@@ -390,34 +378,45 @@ export async function apiPair(
     throw new Error('Enter a valid pairing code.');
   }
 
-  // Try hardened server-side rate-limited RPC first if deployed
+  let shouldFallbackToDirectLookup = false;
   try {
     const rpcRes = await supabase.rpc('pair_with_code', {
       target_code: rawCode.trim().toUpperCase(),
     });
     if (!rpcRes.error && rpcRes.data) {
+      if (
+        typeof rpcRes.data === 'object' &&
+        'ok' in (rpcRes.data as Record<string, unknown>)
+      ) {
+        const structured = rpcRes.data as { ok?: boolean; error?: string };
+        if (structured.ok === false) {
+          throw new Error(
+            structured.error || 'Could not pair with this code.'
+          );
+        }
+      }
       await ensureUserIdentityKey(userId);
       return await apiGetMe(userId);
     }
-    const rpcMsg = String(rpcRes.error?.message || '').toLowerCase();
-    if (
-      rpcRes.error &&
-      !rpcMsg.includes('could not find the function') &&
-      !rpcMsg.includes('does not exist')
-    ) {
-      throw new Error(rpcRes.error.message);
+    if (rpcRes.error) {
+      if (isMissingSchemaError(rpcRes.error)) {
+        shouldFallbackToDirectLookup = true;
+      } else {
+        throw new Error(formatAppError(rpcRes.error));
+      }
     }
   } catch (rpcErr: any) {
-    const msg = String(rpcErr?.message || '').toLowerCase();
-    if (
-      msg.includes('too many') ||
-      msg.includes('expired') ||
-      msg.includes('already linked') ||
-      msg.includes('cannot pair') ||
-      msg.includes('invalid pairing')
-    ) {
-      throw rpcErr;
+    if (!shouldFallbackToDirectLookup) {
+      if (isMissingSchemaError(rpcErr)) {
+        shouldFallbackToDirectLookup = true;
+      } else {
+        throw rpcErr;
+      }
     }
+  }
+
+  if (!shouldFallbackToDirectLookup) {
+    throw new Error('Could not complete pairing right now. Please try again.');
   }
 
   const candidateCodes = new Set<string>([
@@ -430,7 +429,6 @@ export async function apiPair(
     );
   }
 
-  // 1. Lookup partner by candidate code variants
   const { data: partners, error: partnerErr } = await supabase
     .from('users')
     .select('*')
@@ -439,7 +437,11 @@ export async function apiPair(
 
   const partner = partners?.[0];
   if (partnerErr || !partner) {
-    throw new Error('Invalid pairing code. Double-check with your partner.');
+    throw new Error(
+      partnerErr && !isMissingSchemaError(partnerErr)
+        ? formatAppError(partnerErr)
+        : 'Invalid pairing code. Double-check with your partner.'
+    );
   }
 
   if (partner.id === userId) {
@@ -455,7 +457,6 @@ export async function apiPair(
     );
   }
 
-  // 2. Verify neither user is already paired
   const { data: me, error: meErr } = await supabase
     .from('users')
     .select('*')
@@ -463,7 +464,7 @@ export async function apiPair(
     .single();
 
   if (meErr || !me) {
-    throw new Error('User profile not found.');
+    throw new Error(formatAppError(meErr || new Error('User profile not found.')));
   }
 
   if (me.partner_id) {
@@ -476,14 +477,12 @@ export async function apiPair(
     throw new Error('This account is already linked with another partner.');
   }
 
-  // 3. Ensure E2EE identity keys and compute Safety Number fingerprint
   const myKeyPair = await ensureUserIdentityKey(userId);
   const partnerPubKey = partner.public_key || null;
   const safetyFingerprint = partnerPubKey
     ? computeSafetyNumber(myKeyPair.publicKey, partnerPubKey)
     : null;
 
-  // 4. Atomically claim partner row (fails safely if claimed concurrently)
   const burnedPartnerCode = generateSecureLinkCode();
   const nextExpiry = getNextCodeExpiry();
 
@@ -500,7 +499,7 @@ export async function apiPair(
     .select()
     .maybeSingle();
 
-  if (claimRes.error) {
+  if (claimRes.error && isMissingSchemaError(claimRes.error)) {
     claimRes = await supabase
       .from('users')
       .update({
@@ -515,10 +514,13 @@ export async function apiPair(
   }
 
   if (claimRes.error || !claimRes.data) {
-    throw new Error('This pairing code was just claimed or is no longer available.');
+    throw new Error(
+      claimRes.error
+        ? formatAppError(claimRes.error)
+        : 'This pairing code was just claimed or is no longer available.'
+    );
   }
 
-  // 5. Complete my link and burn my pairing code as well (one-time-use)
   const burnedMyCode = generateSecureLinkCode();
   let selfUpdate = await supabase
     .from('users')
@@ -531,7 +533,7 @@ export async function apiPair(
     })
     .eq('id', userId);
 
-  if (selfUpdate.error) {
+  if (selfUpdate.error && isMissingSchemaError(selfUpdate.error)) {
     selfUpdate = await supabase
       .from('users')
       .update({
@@ -543,10 +545,9 @@ export async function apiPair(
   }
 
   if (selfUpdate.error) {
-    throw new Error(formatSupabaseError(selfUpdate.error));
+    throw new Error(formatAppError(selfUpdate.error));
   }
 
-  // 6. Record couple entry with cryptographic Safety Number if available
   const couplePayload: Record<string, any> = {
     user_one_id: userId,
     user_two_id: partner.id,
@@ -565,12 +566,56 @@ export async function apiPair(
   return await apiGetMe(userId);
 }
 
+export const apiPairWithCode = apiPair;
+
 export async function apiUnpair(userId: string): Promise<AppUser> {
-  const { data: me } = await supabase
+  let shouldFallbackToDirectUpdate = false;
+  try {
+    const rpcRes = await supabase.rpc('unpair_couple');
+    if (!rpcRes.error && rpcRes.data) {
+      if (
+        typeof rpcRes.data === 'object' &&
+        'ok' in (rpcRes.data as Record<string, unknown>)
+      ) {
+        const structured = rpcRes.data as { ok?: boolean; error?: string };
+        if (structured.ok === false) {
+          throw new Error(
+            structured.error || 'Could not unlink partner right now.'
+          );
+        }
+      }
+      return await apiGetMe(userId);
+    }
+    if (rpcRes.error) {
+      if (isMissingSchemaError(rpcRes.error)) {
+        shouldFallbackToDirectUpdate = true;
+      } else {
+        throw new Error(formatAppError(rpcRes.error));
+      }
+    }
+  } catch (rpcErr: any) {
+    if (!shouldFallbackToDirectUpdate) {
+      if (isMissingSchemaError(rpcErr)) {
+        shouldFallbackToDirectUpdate = true;
+      } else {
+        throw rpcErr;
+      }
+    }
+  }
+
+  if (!shouldFallbackToDirectUpdate) {
+    return await apiGetMe(userId);
+  }
+
+  const { data: me, error: meErr } = await supabase
     .from('users')
     .select('id, partner_id')
     .eq('id', userId)
     .single();
+
+  if (meErr) {
+    throw new Error(formatAppError(meErr));
+  }
 
   if (me?.partner_id) {
     const newPartnerCode = generateSecureLinkCode();
@@ -586,7 +631,7 @@ export async function apiUnpair(userId: string): Promise<AppUser> {
   }
 
   const newMyCode = generateSecureLinkCode();
-  await supabase
+  const { error: updateErr } = await supabase
     .from('users')
     .update({
       partner_id: null,
@@ -594,6 +639,10 @@ export async function apiUnpair(userId: string): Promise<AppUser> {
       pairing_code: newMyCode,
     })
     .eq('id', userId);
+
+  if (updateErr) {
+    throw new Error(formatAppError(updateErr));
+  }
 
   return await apiGetMe(userId);
 }
@@ -607,10 +656,25 @@ export async function apiGetMe(userId: string): Promise<AppUser> {
     .single();
 
   if (error || !data) {
-    throw new Error(error?.message || 'User not found');
+    throw new Error(formatAppError(error || new Error('User not found')));
   }
 
-  // Ensure local keypair exists and public_key is synced
+  const localPrefs = await readLocalFallback<{
+    need_today?: string | null;
+    love_language?: string | null;
+    mood?: string | null;
+  }>(`boundless_fallback:user_prefs:${userId}`, {});
+
+  if (!data.need_today && localPrefs.need_today) {
+    data.need_today = localPrefs.need_today;
+  }
+  if (!data.love_language && localPrefs.love_language) {
+    data.love_language = localPrefs.love_language;
+  }
+  if (!data.mood && localPrefs.mood) {
+    data.mood = localPrefs.mood;
+  }
+
   try {
     const keyPair = await getOrCreateIdentityKeyPair(userId);
     if (!data.public_key || data.public_key !== keyPair.publicKey) {
@@ -630,7 +694,7 @@ export async function apiGetMe(userId: string): Promise<AppUser> {
     const { data: fullPartner, error: partnerErr } = await supabase
       .from('users')
       .select(
-        'name, avatar_url, timezone, home_city, last_seen, mood, public_key, partner_id'
+        'name, avatar_url, timezone, home_city, last_seen, mood, need_today, love_language, public_key, partner_id'
       )
       .eq('id', data.partner_id)
       .single();
@@ -638,12 +702,23 @@ export async function apiGetMe(userId: string): Promise<AppUser> {
     if (!partnerErr && fullPartner) {
       partner = fullPartner;
     } else {
-      const { data: basePartner } = await supabase
+      const { data: midPartner, error: midErr } = await supabase
         .from('users')
-        .select('name, avatar_url, timezone, home_city, last_seen, partner_id')
+        .select(
+          'name, avatar_url, timezone, home_city, last_seen, mood, public_key, partner_id'
+        )
         .eq('id', data.partner_id)
         .single();
-      partner = basePartner;
+      if (!midErr && midPartner) {
+        partner = midPartner;
+      } else {
+        const { data: basePartner } = await supabase
+          .from('users')
+          .select('name, avatar_url, timezone, home_city, last_seen, partner_id')
+          .eq('id', data.partner_id)
+          .single();
+        partner = basePartner;
+      }
     }
 
     if (partner) {
@@ -653,6 +728,8 @@ export async function apiGetMe(userId: string): Promise<AppUser> {
       data.partner_home_city = partner.home_city;
       data.partner_last_seen = partner.last_seen;
       data.partner_mood = partner.mood || null;
+      data.partner_need_today = partner.need_today || null;
+      data.partner_love_language = partner.love_language || null;
       data.partner_public_key = partner.public_key || null;
       data.link_broken = Boolean(
         partner.partner_id && partner.partner_id !== userId
@@ -676,23 +753,36 @@ export async function apiUpdateProfile(
 
   if (
     res.error &&
-    ('anniversary_date' in updates || 'last_seen_together_at' in updates)
+    (isMissingSchemaError(res.error) ||
+      'anniversary_date' in updates ||
+      'last_seen_together_at' in updates ||
+      'need_today' in updates ||
+      'love_language' in updates)
   ) {
     const safeUpdates: Record<string, any> = { ...updates };
     delete safeUpdates.anniversary_date;
     delete safeUpdates.last_seen_together_at;
-    res = await supabase
-      .from('users')
-      .update(safeUpdates)
-      .eq('id', userId)
-      .select()
-      .single();
+    delete safeUpdates.need_today;
+    delete safeUpdates.love_language;
+    if (Object.keys(safeUpdates).length > 0) {
+      res = await supabase
+        .from('users')
+        .update(safeUpdates)
+        .eq('id', userId)
+        .select()
+        .single();
+    } else {
+      res = await supabase
+        .from('users')
+        .select('*')
+        .eq('id', userId)
+        .single();
+    }
   }
 
-  if (res.error || !res.data) throw new Error(formatSupabaseError(res.error));
+  if (res.error || !res.data) throw new Error(formatAppError(res.error));
   const data = res.data;
 
-  // Sync shared couple dates to paired partner automatically
   const partnerSync: Record<string, any> = {};
   if ('reunion_date' in updates) {
     partnerSync.reunion_date = updates.reunion_date ?? null;
@@ -723,6 +813,12 @@ export async function apiUpdateProfile(
     ...('last_seen_together_at' in updates
       ? { last_seen_together_at: updates.last_seen_together_at ?? null }
       : {}),
+    ...('need_today' in updates
+      ? { need_today: updates.need_today ?? null }
+      : {}),
+    ...('love_language' in updates
+      ? { love_language: updates.love_language ?? null }
+      : {}),
   } as AppUser;
 }
 
@@ -732,11 +828,23 @@ export async function apiUpdateMood(
   partnerId?: string,
   senderName?: string
 ): Promise<void> {
+  const localPrefs = await readLocalFallback<Record<string, any>>(
+    `boundless_fallback:user_prefs:${userId}`,
+    {}
+  );
+  await writeLocalFallback(`boundless_fallback:user_prefs:${userId}`, {
+    ...localPrefs,
+    mood,
+  });
+
   try {
-    await supabase
+    const { error } = await supabase
       .from('users')
       .update({ mood, mood_updated_at: new Date().toISOString() })
       .eq('id', userId);
+    if (error && !isMissingSchemaError(error)) {
+      console.warn('Mood sync warning:', formatAppError(error));
+    }
   } catch {
     // Gracefully skip DB write if mood column hasn't been added yet
   }
@@ -751,7 +859,78 @@ export async function apiUpdateMood(
   }
 }
 
-// ─── PARTNER STATUS POSTS ─────────────────────────────────────────────────────
+export async function apiUpdateNeedToday(
+  userId: string,
+  needToday: string,
+  partnerId?: string,
+  senderName?: string
+): Promise<string> {
+  const localPrefs = await readLocalFallback<Record<string, any>>(
+    `boundless_fallback:user_prefs:${userId}`,
+    {}
+  );
+  await writeLocalFallback(`boundless_fallback:user_prefs:${userId}`, {
+    ...localPrefs,
+    need_today: needToday,
+  });
+
+  try {
+    const { error } = await supabase
+      .from('users')
+      .update({ need_today: needToday })
+      .eq('id', userId);
+    if (error && !isMissingSchemaError(error)) {
+      throw new Error(formatAppError(error));
+    }
+  } catch (err) {
+    if (!isMissingSchemaError(err)) {
+      throw new Error(formatAppError(err));
+    }
+  }
+
+  if (partnerId) {
+    sendNotificationToPartner(
+      partnerId,
+      `${senderName || 'Your partner'} shared what helps today`,
+      `Needs today: ${needToday}`,
+      { type: 'mood' }
+    ).catch(() => {});
+  }
+
+  return needToday;
+}
+
+export async function apiUpdateLoveLanguage(
+  userId: string,
+  loveLanguage: string
+): Promise<string> {
+  const localPrefs = await readLocalFallback<Record<string, any>>(
+    `boundless_fallback:user_prefs:${userId}`,
+    {}
+  );
+  await writeLocalFallback(`boundless_fallback:user_prefs:${userId}`, {
+    ...localPrefs,
+    love_language: loveLanguage,
+  });
+
+  try {
+    const { error } = await supabase
+      .from('users')
+      .update({ love_language: loveLanguage })
+      .eq('id', userId);
+    if (error && !isMissingSchemaError(error)) {
+      throw new Error(formatAppError(error));
+    }
+  } catch (err) {
+    if (!isMissingSchemaError(err)) {
+      throw new Error(formatAppError(err));
+    }
+  }
+
+  return loveLanguage;
+}
+
+// ─── PARTNER STATUS POSTS & LIKES ────────────────────────────────────────────
 export async function apiGetPartnerStatus(partnerId: string) {
   const { data, error } = await supabase
     .from('status_posts')
@@ -760,8 +939,19 @@ export async function apiGetPartnerStatus(partnerId: string) {
     .order('created_at', { ascending: false })
     .limit(20);
 
-  if (error) return [];
-  return data || [];
+  if (error || !data) return [];
+
+  const localLikes = await readLocalFallback<Record<string, string[]>>(
+    `boundless_fallback:post_likes:${partnerId}`,
+    {}
+  );
+
+  return data.map((row: any) => ({
+    ...row,
+    liked_by: Array.isArray(row.liked_by)
+      ? row.liked_by
+      : localLikes[row.id] || [],
+  }));
 }
 
 export async function apiPublishStatus(
@@ -771,30 +961,132 @@ export async function apiPublishStatus(
   partnerId?: string,
   senderName?: string
 ) {
-  const { data, error } = await supabase
+  let res = await supabase
     .from('status_posts')
     .insert([
       {
         user_id: userId,
         text,
         image_url: imageUrl,
+        liked_by: [],
       },
     ])
     .select()
     .single();
 
-  if (error) throw new Error(error.message);
+  if (res.error && isMissingSchemaError(res.error)) {
+    res = await supabase
+      .from('status_posts')
+      .insert([
+        {
+          user_id: userId,
+          text,
+          image_url: imageUrl,
+        },
+      ])
+      .select()
+      .single();
+  }
+
+  if (res.error) throw new Error(formatAppError(res.error));
 
   if (partnerId) {
     sendNotificationToPartner(
       partnerId,
       'New moment',
       `${senderName || 'Your partner'} shared a moment.`,
-      { type: 'status' }
+      { type: 'status', postId: res.data?.id }
     ).catch(() => {});
   }
 
-  return data;
+  return res.data;
+}
+
+export async function apiTogglePostLike(
+  postId: string,
+  userId: string,
+  partnerId?: string | null,
+  senderName?: string
+): Promise<{ id: string; liked_by: string[]; liked: boolean }> {
+  const ownerKey = partnerId || userId;
+  const fallbackKey = `boundless_fallback:post_likes:${ownerKey}`;
+  const localLikesMap = await readLocalFallback<Record<string, string[]>>(
+    fallbackKey,
+    {}
+  );
+
+  try {
+    const { data: row, error: fetchErr } = await supabase
+      .from('status_posts')
+      .select('id, user_id, liked_by')
+      .eq('id', postId)
+      .maybeSingle();
+
+    if (fetchErr && isMissingSchemaError(fetchErr)) {
+      const current = localLikesMap[postId] || [];
+      const already = current.includes(userId);
+      const next = already
+        ? current.filter((id) => id !== userId)
+        : [...current, userId];
+      localLikesMap[postId] = next;
+      await writeLocalFallback(fallbackKey, localLikesMap);
+      if (!already && partnerId) {
+        sendNotificationToPartner(
+          partnerId,
+          'Moment appreciated',
+          `${senderName || 'Your partner'} loved your moment.`,
+          { type: 'like', postId }
+        ).catch(() => {});
+      }
+      return { id: postId, liked_by: next, liked: !already };
+    }
+
+    if (fetchErr) throw new Error(formatAppError(fetchErr));
+
+    const current = Array.isArray(row?.liked_by)
+      ? (row.liked_by as string[])
+      : localLikesMap[postId] || [];
+    const already = current.includes(userId);
+    const next = already
+      ? current.filter((id) => id !== userId)
+      : [...current, userId];
+
+    localLikesMap[postId] = next;
+    await writeLocalFallback(fallbackKey, localLikesMap);
+
+    const { error: updateErr } = await supabase
+      .from('status_posts')
+      .update({ liked_by: next })
+      .eq('id', postId);
+
+    if (updateErr && !isMissingSchemaError(updateErr)) {
+      throw new Error(formatAppError(updateErr));
+    }
+
+    const notifyTarget = partnerId || row?.user_id;
+    if (!already && notifyTarget && notifyTarget !== userId) {
+      sendNotificationToPartner(
+        notifyTarget,
+        'Moment appreciated',
+        `${senderName || 'Your partner'} loved your moment.`,
+        { type: 'like', postId }
+      ).catch(() => {});
+    }
+
+    return { id: postId, liked_by: next, liked: !already };
+  } catch (err) {
+    if (isMissingSchemaError(err)) {
+      const current = localLikesMap[postId] || [];
+      const already = current.includes(userId);
+      const next = already
+        ? current.filter((id) => id !== userId)
+        : [...current, userId];
+      localLikesMap[postId] = next;
+      await writeLocalFallback(fallbackKey, localLikesMap);
+      return { id: postId, liked_by: next, liked: !already };
+    }
+    throw new Error(formatAppError(err));
+  }
 }
 
 // ─── MISS YOU PINGS ───────────────────────────────────────────────────────────
@@ -810,7 +1102,7 @@ export async function apiSendPing(
     },
   ]);
 
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(formatAppError(error));
 
   sendNotificationToPartner(
     partnerId,
@@ -891,14 +1183,14 @@ export async function apiSubmitAnswer(
     .select()
     .single();
 
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(formatAppError(error));
 
   if (partnerId) {
     sendNotificationToPartner(
       partnerId,
       "Today's prompt",
       'Your partner answered today’s prompt. Reply to reveal.',
-      { type: 'daily_question' }
+      { type: 'daily_question', dateKey }
     ).catch(() => {});
   }
 
@@ -910,6 +1202,7 @@ export async function apiGetLoveJarNotes(
   userId: string,
   partnerPublicKey?: string | null
 ) {
+  lastLoveJarUserId = userId;
   const { data, error } = await supabase
     .from('love_jar')
     .select('*')
@@ -918,13 +1211,31 @@ export async function apiGetLoveJarNotes(
 
   if (error || !data) return [];
 
-  const needsDecrypt = data.some((n: any) => isEncryptedPayload(n.content));
-  if (!needsDecrypt) return data;
+  const localUnlockMap = await readLocalFallback<Record<string, string>>(
+    `boundless_fallback:love_jar_unlocks:${userId}`,
+    {}
+  );
+  const localPinMap = await readLocalFallback<Record<string, boolean>>(
+    `boundless_fallback:love_jar_pins:${userId}`,
+    {}
+  );
+
+  const enriched = data.map((row: any) => ({
+    ...row,
+    unlock_at: row.unlock_at ?? localUnlockMap[row.id] ?? null,
+    is_pinned:
+      typeof row.is_pinned === 'boolean'
+        ? row.is_pinned
+        : Boolean(localPinMap[row.id]),
+  }));
+
+  const needsDecrypt = enriched.some((n: any) => isEncryptedPayload(n.content));
+  if (!needsDecrypt) return enriched;
 
   const secretBySender = new Map<string, Uint8Array | null>();
   const results = [];
 
-  for (const row of data) {
+  for (const row of enriched) {
     if (!isEncryptedPayload(row.content)) {
       results.push(row);
       continue;
@@ -981,7 +1292,9 @@ export async function apiSendLoveJarNote(
     .select()
     .single();
 
-  if (res.error && unlockAt) {
+  let usedUnlockFallback = false;
+  if (res.error && unlockAt && isMissingSchemaError(res.error)) {
+    usedUnlockFallback = true;
     const retryPayload = { ...payload };
     delete retryPayload.unlock_at;
     res = await supabase
@@ -991,15 +1304,33 @@ export async function apiSendLoveJarNote(
       .single();
   }
 
-  if (res.error && (category || typeof isSealed === 'boolean')) {
+  if (
+    res.error &&
+    (category || typeof isSealed === 'boolean') &&
+    isMissingSchemaError(res.error)
+  ) {
     res = await supabase
       .from('love_jar')
-      .insert([{ sender_id: senderId, receiver_id: receiverId, content: storedContent }])
+      .insert([
+        { sender_id: senderId, receiver_id: receiverId, content: storedContent },
+      ])
       .select()
       .single();
   }
 
-  if (res.error) throw new Error(formatSupabaseError(res.error));
+  if (res.error) throw new Error(formatAppError(res.error));
+
+  if (usedUnlockFallback && unlockAt && res.data?.id && receiverId) {
+    const existing = await readLocalFallback<Record<string, string>>(
+      `boundless_fallback:love_jar_unlocks:${receiverId}`,
+      {}
+    );
+    existing[res.data.id] = unlockAt;
+    await writeLocalFallback(
+      `boundless_fallback:love_jar_unlocks:${receiverId}`,
+      existing
+    );
+  }
 
   if (receiverId) {
     sendNotificationToPartner(
@@ -1012,13 +1343,40 @@ export async function apiSendLoveJarNote(
     ).catch(() => {});
   }
 
-  return res.data;
+  return {
+    ...res.data,
+    unlock_at: res.data?.unlock_at ?? unlockAt ?? null,
+    content,
+  };
 }
 
 export async function apiTogglePinLoveJarNote(
   noteId: string,
-  isPinned: boolean
+  isPinned: boolean,
+  userId?: string
 ) {
+  const persistLocalPin = async () => {
+    const preferredKey =
+      userId || lastLoveJarUserId
+        ? `boundless_fallback:love_jar_pins:${userId || lastLoveJarUserId}`
+        : null;
+    const keys = await getFallbackKeysByPrefix(
+      'boundless_fallback:love_jar_pins:',
+      preferredKey
+    );
+    const targets =
+      keys.length > 0
+        ? keys
+        : preferredKey
+          ? [preferredKey]
+          : ['boundless_fallback:love_jar_pins:default'];
+    for (const k of targets) {
+      const pins = await readLocalFallback<Record<string, boolean>>(k, {});
+      pins[noteId] = isPinned;
+      await writeLocalFallback(k, pins);
+    }
+  };
+
   try {
     const { data, error } = await supabase
       .from('love_jar')
@@ -1026,10 +1384,20 @@ export async function apiTogglePinLoveJarNote(
       .eq('id', noteId)
       .select()
       .single();
-    if (error) return { id: noteId, is_pinned: isPinned };
+    if (error) {
+      if (isMissingSchemaError(error)) {
+        await persistLocalPin();
+        return { id: noteId, is_pinned: isPinned };
+      }
+      throw new Error(formatAppError(error));
+    }
     return data;
-  } catch {
-    return { id: noteId, is_pinned: isPinned };
+  } catch (err) {
+    if (isMissingSchemaError(err)) {
+      await persistLocalPin();
+      return { id: noteId, is_pinned: isPinned };
+    }
+    throw new Error(formatAppError(err));
   }
 }
 
@@ -1041,13 +1409,13 @@ export async function apiOpenLoveJarNote(noteId: string) {
     .select()
     .single();
 
-  if (error) throw new Error(formatSupabaseError(error));
+  if (error) throw new Error(formatAppError(error));
   return data;
 }
 
 export async function apiDeleteLoveJarNote(noteId: string) {
   const { error } = await supabase.from('love_jar').delete().eq('id', noteId);
-  if (error) throw new Error(formatSupabaseError(error));
+  if (error) throw new Error(formatAppError(error));
 }
 
 // ─── CHAT MESSAGES (E2EE) ─────────────────────────────────────────────────────
@@ -1119,9 +1487,8 @@ export async function apiSendMessage(params: {
     .select()
     .single();
 
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(formatAppError(error));
 
-  // Zero-leak notification preview when end-to-end encrypted
   let preview = 'New message';
   if (usedE2EE) preview = 'New encrypted message';
   else if (params.text) preview = params.text;
@@ -1149,7 +1516,7 @@ export async function apiUpdateMessageReaction(
     .select()
     .single();
 
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(formatAppError(error));
   return data;
 }
 
@@ -1179,19 +1546,23 @@ export async function apiUploadFile(
       });
 
     if (error) throw error;
-  } catch {
-    const response = await fetch(fileUri);
-    const blob = await response.blob();
+  } catch (primaryErr) {
+    try {
+      const response = await fetch(fileUri);
+      const blob = await response.blob();
 
-    const { error } = await supabase.storage
-      .from(bucket)
-      .upload(fileName, blob, {
-        contentType,
-        upsert: true,
-      });
+      const { error } = await supabase.storage
+        .from(bucket)
+        .upload(fileName, blob, {
+          contentType,
+          upsert: true,
+        });
 
-    if (error) {
-      throw new Error(formatSupabaseError(error));
+      if (error) {
+        throw new Error(formatAppError(error, 'storage'));
+      }
+    } catch (fallbackErr) {
+      throw new Error(formatAppError(fallbackErr || primaryErr, 'storage'));
     }
   }
 
@@ -1220,6 +1591,10 @@ export async function apiGetBucketList(
   userId: string,
   partnerId?: string | null
 ) {
+  const coupleKey = getCoupleKey(userId, partnerId);
+  const fallbackKey = `boundless_fallback:bucket_list:${coupleKey}`;
+  lastBucketFallbackKey = fallbackKey;
+
   let query = supabase
     .from('bucket_list')
     .select('*')
@@ -1234,8 +1609,13 @@ export async function apiGetBucketList(
   }
 
   const { data, error } = await query;
-  if (error || !data) return [];
-  return data;
+  if (error) {
+    if (isMissingSchemaError(error)) {
+      return await readLocalFallback<any[]>(fallbackKey, []);
+    }
+    return [];
+  }
+  return data || [];
 }
 
 export async function apiAddBucketItem(
@@ -1244,6 +1624,10 @@ export async function apiAddBucketItem(
   title: string,
   category: string
 ) {
+  const coupleKey = getCoupleKey(userId, partnerId);
+  const fallbackKey = `boundless_fallback:bucket_list:${coupleKey}`;
+  lastBucketFallbackKey = fallbackKey;
+
   const { data, error } = await supabase
     .from('bucket_list')
     .insert([
@@ -1258,28 +1642,112 @@ export async function apiAddBucketItem(
     .select()
     .single();
 
-  if (error) throw new Error(formatSupabaseError(error));
+  if (error) {
+    if (isMissingSchemaError(error)) {
+      const item = {
+        id: `local-bucket-${Date.now()}`,
+        user_id: userId,
+        partner_id: partnerId || null,
+        title: title.trim(),
+        category,
+        completed: false,
+        completed_at: null,
+        created_at: new Date().toISOString(),
+      };
+      const prev = await readLocalFallback<any[]>(fallbackKey, []);
+      await writeLocalFallback(fallbackKey, [item, ...prev]);
+      return item;
+    }
+    throw new Error(formatAppError(error));
+  }
+
+  if (partnerId) {
+    sendNotificationToPartner(
+      partnerId,
+      'New dream added',
+      `Added "${title.trim()}" to your shared Bucket List.`,
+      { type: 'bucket_list' }
+    ).catch(() => {});
+  }
+
   return data;
 }
 
-export async function apiToggleBucketItem(id: string, completed: boolean) {
+export async function apiToggleBucketItem(
+  id: string,
+  completed: boolean,
+  userId?: string,
+  partnerId?: string | null
+) {
+  const completedAt = completed ? new Date().toISOString() : null;
   const { data, error } = await supabase
     .from('bucket_list')
     .update({
       completed,
-      completed_at: completed ? new Date().toISOString() : null,
+      completed_at: completedAt,
     })
     .eq('id', id)
     .select()
     .single();
 
-  if (error) throw new Error(formatSupabaseError(error));
+  if (error) {
+    if (isMissingSchemaError(error)) {
+      const preferredKey = userId
+        ? `boundless_fallback:bucket_list:${getCoupleKey(userId, partnerId)}`
+        : lastBucketFallbackKey;
+      const keys = await getFallbackKeysByPrefix(
+        'boundless_fallback:bucket_list:',
+        preferredKey
+      );
+      let updatedItem: any = { id, completed, completed_at: completedAt };
+      for (const k of keys) {
+        const list = await readLocalFallback<any[]>(k, []);
+        let touched = false;
+        const nextList = list.map((item) => {
+          if (item.id === id) {
+            touched = true;
+            updatedItem = { ...item, completed, completed_at: completedAt };
+            return updatedItem;
+          }
+          return item;
+        });
+        if (touched) {
+          await writeLocalFallback(k, nextList);
+        }
+      }
+      return updatedItem;
+    }
+    throw new Error(formatAppError(error));
+  }
   return data;
 }
 
-export async function apiDeleteBucketItem(id: string) {
+export async function apiDeleteBucketItem(
+  id: string,
+  userId?: string,
+  partnerId?: string | null
+) {
   const { error } = await supabase.from('bucket_list').delete().eq('id', id);
-  if (error) throw new Error(formatSupabaseError(error));
+  if (error) {
+    if (isMissingSchemaError(error)) {
+      const preferredKey = userId
+        ? `boundless_fallback:bucket_list:${getCoupleKey(userId, partnerId)}`
+        : lastBucketFallbackKey;
+      const keys = await getFallbackKeysByPrefix(
+        'boundless_fallback:bucket_list:',
+        preferredKey
+      );
+      for (const k of keys) {
+        const list = await readLocalFallback<any[]>(k, []);
+        const nextList = list.filter((item) => item.id !== id);
+        if (nextList.length !== list.length) {
+          await writeLocalFallback(k, nextList);
+        }
+      }
+      return;
+    }
+    throw new Error(formatAppError(error));
+  }
 }
 
 // ─── SHARED ALBUM ─────────────────────────────────────────────────────────────
@@ -1287,6 +1755,10 @@ export async function apiGetSharedAlbum(
   userId: string,
   partnerId?: string | null
 ) {
+  const coupleKey = getCoupleKey(userId, partnerId);
+  const fallbackKey = `boundless_fallback:shared_album:${coupleKey}`;
+  lastAlbumFallbackKey = fallbackKey;
+
   let query = supabase
     .from('shared_album')
     .select('*')
@@ -1301,8 +1773,13 @@ export async function apiGetSharedAlbum(
   }
 
   const { data, error } = await query;
-  if (error || !data) return [];
-  return data;
+  if (error) {
+    if (isMissingSchemaError(error)) {
+      return await readLocalFallback<any[]>(fallbackKey, []);
+    }
+    return [];
+  }
+  return data || [];
 }
 
 export async function apiAddAlbumPhoto(params: {
@@ -1315,6 +1792,10 @@ export async function apiAddAlbumPhoto(params: {
   takenAt?: string;
   inYearbook?: boolean;
 }) {
+  const coupleKey = getCoupleKey(params.userId, params.partnerId);
+  const fallbackKey = `boundless_fallback:shared_album:${coupleKey}`;
+  lastAlbumFallbackKey = fallbackKey;
+
   const { data, error } = await supabase
     .from('shared_album')
     .insert([
@@ -1333,13 +1814,45 @@ export async function apiAddAlbumPhoto(params: {
     .select()
     .single();
 
-  if (error) throw new Error(formatSupabaseError(error));
+  if (error) {
+    if (isMissingSchemaError(error)) {
+      const photo = {
+        id: `local-album-${Date.now()}`,
+        user_id: params.userId,
+        partner_id: params.partnerId || null,
+        image_url: params.imageUrl,
+        caption: params.caption || null,
+        location: params.location || null,
+        collection: params.collection || 'Together',
+        taken_at: params.takenAt || new Date().toISOString(),
+        is_favorite: false,
+        in_yearbook: Boolean(params.inYearbook),
+        created_at: new Date().toISOString(),
+      };
+      const prev = await readLocalFallback<any[]>(fallbackKey, []);
+      await writeLocalFallback(fallbackKey, [photo, ...prev]);
+      return photo;
+    }
+    throw new Error(formatAppError(error));
+  }
+
+  if (params.partnerId) {
+    sendNotificationToPartner(
+      params.partnerId,
+      'Shared Album',
+      'Added a new keepsake photo to your Shared Album.',
+      { type: 'shared_album' }
+    ).catch(() => {});
+  }
+
   return data;
 }
 
 export async function apiUpdateAlbumPhoto(
   id: string,
-  updates: { is_favorite?: boolean; in_yearbook?: boolean; caption?: string }
+  updates: { is_favorite?: boolean; in_yearbook?: boolean; caption?: string },
+  userId?: string,
+  partnerId?: string | null
 ) {
   const { data, error } = await supabase
     .from('shared_album')
@@ -1348,11 +1861,870 @@ export async function apiUpdateAlbumPhoto(
     .select()
     .single();
 
-  if (error) throw new Error(formatSupabaseError(error));
+  if (error) {
+    if (isMissingSchemaError(error)) {
+      const preferredKey = userId
+        ? `boundless_fallback:shared_album:${getCoupleKey(userId, partnerId)}`
+        : lastAlbumFallbackKey;
+      const keys = await getFallbackKeysByPrefix(
+        'boundless_fallback:shared_album:',
+        preferredKey
+      );
+      let updatedPhoto: any = { id, ...updates };
+      for (const k of keys) {
+        const list = await readLocalFallback<any[]>(k, []);
+        let touched = false;
+        const nextList = list.map((p) => {
+          if (p.id === id) {
+            touched = true;
+            updatedPhoto = { ...p, ...updates };
+            return updatedPhoto;
+          }
+          return p;
+        });
+        if (touched) {
+          await writeLocalFallback(k, nextList);
+        }
+      }
+      return updatedPhoto;
+    }
+    throw new Error(formatAppError(error));
+  }
   return data;
 }
 
-export async function apiDeleteAlbumPhoto(id: string) {
+export async function apiDeleteAlbumPhoto(
+  id: string,
+  userId?: string,
+  partnerId?: string | null
+) {
   const { error } = await supabase.from('shared_album').delete().eq('id', id);
-  if (error) throw new Error(formatSupabaseError(error));
+  if (error) {
+    if (isMissingSchemaError(error)) {
+      const preferredKey = userId
+        ? `boundless_fallback:shared_album:${getCoupleKey(userId, partnerId)}`
+        : lastAlbumFallbackKey;
+      const keys = await getFallbackKeysByPrefix(
+        'boundless_fallback:shared_album:',
+        preferredKey
+      );
+      for (const k of keys) {
+        const list = await readLocalFallback<any[]>(k, []);
+        const nextList = list.filter((p) => p.id !== id);
+        if (nextList.length !== list.length) {
+          await writeLocalFallback(k, nextList);
+        }
+      }
+      return;
+    }
+    throw new Error(formatAppError(error));
+  }
+}
+
+// ─── DAILY CHECK-INS, STREAKS & COUNTDOWNS ───────────────────────────────────
+export async function apiGetDailyCheckins(
+  userId: string,
+  partnerId?: string | null,
+  dateKey: string = getLocalDateKey()
+): Promise<DailyCheckinRecord[]> {
+  const coupleKey = getCoupleKey(userId, partnerId);
+  const fallbackKey = `boundless_fallback:daily_checkins:${coupleKey}`;
+
+  let query = supabase
+    .from('daily_checkins')
+    .select('*')
+    .eq('date_key', dateKey)
+    .order('created_at', { ascending: false });
+
+  if (partnerId) {
+    query = query.or(`user_id.eq.${userId},user_id.eq.${partnerId}`);
+  } else {
+    query = query.eq('user_id', userId);
+  }
+
+  const { data, error } = await query;
+  if (error) {
+    if (isMissingSchemaError(error)) {
+      const local = await readLocalFallback<DailyCheckinRecord[]>(
+        fallbackKey,
+        []
+      );
+      return local.filter((c) => c.date_key === dateKey);
+    }
+    return [];
+  }
+  return (data || []) as DailyCheckinRecord[];
+}
+
+export async function apiGetCoupleStreak(
+  userId: string,
+  partnerId?: string | null
+): Promise<CoupleStreakRecord | null> {
+  const coupleKey = getCoupleKey(userId, partnerId);
+  const fallbackKey = `boundless_fallback:couple_streaks:${coupleKey}`;
+
+  const { data, error } = await supabase
+    .from('couple_streaks')
+    .select('*')
+    .eq('couple_key', coupleKey)
+    .maybeSingle();
+
+  if (error) {
+    if (isMissingSchemaError(error)) {
+      return await readLocalFallback<CoupleStreakRecord | null>(
+        fallbackKey,
+        null
+      );
+    }
+    return null;
+  }
+  return (data as CoupleStreakRecord) || null;
+}
+
+export async function apiRecordDailyCheckin(params: {
+  userId: string;
+  partnerId?: string | null;
+  ritualType: RitualType;
+  mood?: string | null;
+  needToday?: string | null;
+  note?: string | null;
+  dateKey?: string;
+  senderName?: string;
+}): Promise<{
+  checkin: DailyCheckinRecord;
+  streak: CoupleStreakRecord;
+}> {
+  const dateKey = params.dateKey || getLocalDateKey();
+  const coupleKey = getCoupleKey(params.userId, params.partnerId);
+  const checkinsFallbackKey = `boundless_fallback:daily_checkins:${coupleKey}`;
+  const streakFallbackKey = `boundless_fallback:couple_streaks:${coupleKey}`;
+
+  const rowPayload = {
+    user_id: params.userId,
+    partner_id: params.partnerId || null,
+    date_key: dateKey,
+    ritual_type: params.ritualType,
+    mood: params.mood ?? null,
+    need_today: params.needToday ?? null,
+    note: params.note ?? null,
+  };
+
+  let savedCheckin: DailyCheckinRecord | null = null;
+  const { data: dbCheckin, error: checkinErr } = await supabase
+    .from('daily_checkins')
+    .upsert([rowPayload], { onConflict: 'user_id,date_key,ritual_type' })
+    .select()
+    .single();
+
+  if (checkinErr) {
+    if (!isMissingSchemaError(checkinErr)) {
+      throw new Error(formatAppError(checkinErr));
+    }
+    savedCheckin = {
+      id: `local-checkin-${dateKey}-${params.ritualType}`,
+      ...rowPayload,
+      created_at: new Date().toISOString(),
+    };
+    const existing = await readLocalFallback<DailyCheckinRecord[]>(
+      checkinsFallbackKey,
+      []
+    );
+    const filtered = existing.filter(
+      (c) =>
+        !(
+          c.user_id === params.userId &&
+          c.date_key === dateKey &&
+          c.ritual_type === params.ritualType
+        )
+    );
+    await writeLocalFallback(checkinsFallbackKey, [savedCheckin, ...filtered]);
+  } else {
+    savedCheckin = dbCheckin as DailyCheckinRecord;
+  }
+
+  // Update couple streak
+  const existingStreak = await apiGetCoupleStreak(
+    params.userId,
+    params.partnerId
+  );
+  const ids = params.partnerId
+    ? [params.userId, params.partnerId].sort()
+    : [params.userId];
+  const baseStreak: Partial<CoupleStreakRecord> = {
+    ...(existingStreak || {}),
+    couple_key: coupleKey,
+    user_one_id: ids[0],
+    user_two_id: ids[1] ?? null,
+  };
+  const nextStreak = computeStreakUpdate(baseStreak, dateKey);
+
+  let savedStreak = nextStreak;
+  const { data: dbStreak, error: streakErr } = await supabase
+    .from('couple_streaks')
+    .upsert([nextStreak], { onConflict: 'couple_key' })
+    .select()
+    .single();
+
+  if (streakErr) {
+    if (isMissingSchemaError(streakErr)) {
+      await writeLocalFallback(streakFallbackKey, nextStreak);
+    }
+  } else if (dbStreak) {
+    savedStreak = dbStreak as CoupleStreakRecord;
+  }
+
+  if (
+    params.partnerId &&
+    (params.ritualType === 'morning' ||
+      params.ritualType === 'midday' ||
+      params.ritualType === 'night')
+  ) {
+    sendNotificationToPartner(
+      params.partnerId,
+      'Daily check-in',
+      `${params.senderName || 'Your partner'} shared a ${params.ritualType} check-in.`,
+      { type: 'daily_checkin', dateKey }
+    ).catch(() => {});
+
+    if (
+      existingStreak?.last_completed_date !== dateKey &&
+      STREAK_MILESTONES.has(savedStreak.current_streak)
+    ) {
+      sendNotificationToPartner(
+        params.partnerId,
+        `${savedStreak.current_streak}-day streak`,
+        `You and ${params.senderName || 'your partner'} reached a ${savedStreak.current_streak}-day connection streak.`,
+        { type: 'streak_milestone', dateKey }
+      ).catch(() => {});
+    }
+  }
+
+  return {
+    checkin: savedCheckin,
+    streak: savedStreak,
+  };
+}
+
+export async function apiGetCountdowns(
+  userId: string,
+  partnerId?: string | null
+): Promise<CoupleCountdownRecord[]> {
+  const coupleKey = getCoupleKey(userId, partnerId);
+  const fallbackKey = `boundless_fallback:couple_countdowns:${coupleKey}`;
+
+  let query = supabase
+    .from('couple_countdowns')
+    .select('*')
+    .order('target_date', { ascending: true });
+
+  if (partnerId) {
+    query = query.or(
+      `user_id.eq.${userId},user_id.eq.${partnerId},partner_id.eq.${userId}`
+    );
+  } else {
+    query = query.eq('user_id', userId);
+  }
+
+  const { data, error } = await query;
+  if (error) {
+    if (isMissingSchemaError(error)) {
+      return await readLocalFallback<CoupleCountdownRecord[]>(fallbackKey, []);
+    }
+    return [];
+  }
+  return (data || []) as CoupleCountdownRecord[];
+}
+
+export async function apiAddCountdown(params: {
+  userId: string;
+  partnerId?: string | null;
+  title: string;
+  targetDate: string;
+  category?: string;
+}): Promise<CoupleCountdownRecord> {
+  const coupleKey = getCoupleKey(params.userId, params.partnerId);
+  const fallbackKey = `boundless_fallback:couple_countdowns:${coupleKey}`;
+
+  const payload = {
+    user_id: params.userId,
+    partner_id: params.partnerId || null,
+    title: params.title.trim(),
+    target_date: params.targetDate,
+    category: params.category || 'Reunion',
+  };
+
+  const { data, error } = await supabase
+    .from('couple_countdowns')
+    .insert([payload])
+    .select()
+    .single();
+
+  if (error) {
+    if (isMissingSchemaError(error)) {
+      const localItem: CoupleCountdownRecord = {
+        id: `local-countdown-${Date.now()}`,
+        ...payload,
+        created_at: new Date().toISOString(),
+      };
+      const prev = await readLocalFallback<CoupleCountdownRecord[]>(
+        fallbackKey,
+        []
+      );
+      await writeLocalFallback(fallbackKey, [localItem, ...prev]);
+      return localItem;
+    }
+    throw new Error(formatAppError(error));
+  }
+
+  return data as CoupleCountdownRecord;
+}
+
+export async function apiDeleteCountdown(
+  id: string,
+  userId?: string,
+  partnerId?: string | null
+): Promise<void> {
+  const { error } = await supabase
+    .from('couple_countdowns')
+    .delete()
+    .eq('id', id);
+
+  if (error) {
+    if (isMissingSchemaError(error) && userId) {
+      const coupleKey = getCoupleKey(userId, partnerId);
+      const fallbackKey = `boundless_fallback:couple_countdowns:${coupleKey}`;
+      const prev = await readLocalFallback<CoupleCountdownRecord[]>(
+        fallbackKey,
+        []
+      );
+      await writeLocalFallback(
+        fallbackKey,
+        prev.filter((c) => c.id !== id)
+      );
+      return;
+    }
+    throw new Error(formatAppError(error));
+  }
+}
+
+// ─── INTERACTIVE COUPLE GAMES (CONCURRENCY-SAFE) ──────────────────────────────
+export async function apiGetGameSessions(
+  userId: string,
+  partnerId: string
+): Promise<GameSessionRecord[]> {
+  const coupleKey = getCoupleKey(userId, partnerId);
+  const fallbackKey = `boundless_fallback:game_sessions:${coupleKey}`;
+
+  const { data, error } = await supabase
+    .from('game_sessions')
+    .select('*')
+    .eq('couple_key', coupleKey)
+    .order('updated_at', { ascending: false })
+    .limit(25);
+
+  if (error) {
+    if (isMissingSchemaError(error)) {
+      return await readLocalFallback<GameSessionRecord[]>(fallbackKey, []);
+    }
+    throw new Error(formatAppError(error));
+  }
+
+  return (data || []) as GameSessionRecord[];
+}
+
+export async function apiGetGameSession(
+  sessionId: string,
+  coupleKey?: string
+): Promise<GameSessionRecord | null> {
+  const { data, error } = await supabase
+    .from('game_sessions')
+    .select('*')
+    .eq('id', sessionId)
+    .maybeSingle();
+
+  if (error) {
+    if (isMissingSchemaError(error) && coupleKey) {
+      const local = await readLocalFallback<GameSessionRecord[]>(
+        `boundless_fallback:game_sessions:${coupleKey}`,
+        []
+      );
+      return local.find((s) => s.id === sessionId) || null;
+    }
+    throw new Error(formatAppError(error));
+  }
+
+  return (data as GameSessionRecord) || null;
+}
+
+export async function apiCreateGameSession(params: {
+  createdBy: string;
+  partnerId: string;
+  gameType: InteractiveGameType;
+  senderName?: string;
+}): Promise<GameSessionRecord> {
+  const initial = createInitialGameSession({
+    createdBy: params.createdBy,
+    partnerId: params.partnerId,
+    gameType: params.gameType,
+  });
+  const fallbackKey = `boundless_fallback:game_sessions:${initial.couple_key}`;
+
+  const { data, error } = await supabase
+    .from('game_sessions')
+    .insert([
+      {
+        couple_key: initial.couple_key,
+        created_by: initial.created_by,
+        partner_id: initial.partner_id,
+        game_type: initial.game_type,
+        status: initial.status,
+        state: initial.state,
+        current_turn_user_id: initial.current_turn_user_id,
+        winner_id: initial.winner_id,
+        round_number: initial.round_number,
+      },
+    ])
+    .select()
+    .single();
+
+  let saved: GameSessionRecord;
+  if (error) {
+    if (!isMissingSchemaError(error)) {
+      throw new Error(formatAppError(error));
+    }
+    saved = initial;
+    const prev = await readLocalFallback<GameSessionRecord[]>(fallbackKey, []);
+    await writeLocalFallback(fallbackKey, [saved, ...prev]);
+  } else {
+    saved = data as GameSessionRecord;
+  }
+
+  sendNotificationToPartner(
+    params.partnerId,
+    'Play together',
+    `${params.senderName || 'Your partner'} invited you to a round.`,
+    {
+      type: 'game_invite',
+      sessionId: saved.id,
+      gameType: saved.game_type,
+    }
+  ).catch(() => {});
+
+  return saved;
+}
+
+async function saveLocalGameSessionFallback(
+  session: GameSessionRecord
+): Promise<GameSessionRecord> {
+  const fallbackKey = `boundless_fallback:game_sessions:${session.couple_key}`;
+  const prev = await readLocalFallback<GameSessionRecord[]>(fallbackKey, []);
+  const exists = prev.some((s) => s.id === session.id);
+  const next = exists
+    ? prev.map((s) => (s.id === session.id ? session : s))
+    : [session, ...prev];
+  await writeLocalFallback(fallbackKey, next);
+  return session;
+}
+
+export async function apiSubmitHeartsGridMove(
+  session: GameSessionRecord<HeartsGridState>,
+  userId: string,
+  cellIndex: number,
+  senderName?: string
+): Promise<GameSessionRecord<HeartsGridState>> {
+  const nextSession = applyHeartsGridMove(session, userId, cellIndex);
+
+  const { data, error } = await supabase
+    .from('game_sessions')
+    .update({
+      status: nextSession.status,
+      state: nextSession.state,
+      current_turn_user_id: nextSession.current_turn_user_id,
+      winner_id: nextSession.winner_id,
+      round_number: nextSession.round_number,
+      updated_at: nextSession.updated_at,
+    })
+    .eq('id', session.id)
+    .eq('round_number', session.round_number)
+    .eq('current_turn_user_id', userId)
+    .select()
+    .maybeSingle();
+
+  if (error) {
+    if (isMissingSchemaError(error)) {
+      await saveLocalGameSessionFallback(nextSession);
+      return nextSession;
+    }
+    throw new Error(formatAppError(error));
+  }
+
+  if (!data) {
+    throw new Error(
+      formatAppError(
+        new Error('Stale move: your partner already moved on this board.')
+      )
+    );
+  }
+
+  const opponentId =
+    userId === session.created_by ? session.partner_id : session.created_by;
+  if (opponentId) {
+    sendNotificationToPartner(
+      opponentId,
+      'Hearts & Roses',
+      nextSession.status === 'completed'
+        ? `${senderName || 'Your partner'} finished the round.`
+        : `${senderName || 'Your partner'} placed a mark — your turn.`,
+      {
+        type: 'game_turn',
+        sessionId: session.id,
+        gameType: 'hearts_grid',
+      }
+    ).catch(() => {});
+  }
+
+  return data as GameSessionRecord<HeartsGridState>;
+}
+
+export async function apiResetHeartsGridRound(
+  session: GameSessionRecord<HeartsGridState>,
+  startingUserId?: string
+): Promise<GameSessionRecord<HeartsGridState>> {
+  const nextSession = resetHeartsGridRound(session, startingUserId);
+
+  const { data, error } = await supabase
+    .from('game_sessions')
+    .update({
+      status: nextSession.status,
+      state: nextSession.state,
+      current_turn_user_id: nextSession.current_turn_user_id,
+      winner_id: null,
+      round_number: nextSession.round_number,
+      updated_at: nextSession.updated_at,
+    })
+    .eq('id', session.id)
+    .eq('round_number', session.round_number)
+    .select()
+    .maybeSingle();
+
+  if (error) {
+    if (isMissingSchemaError(error)) {
+      await saveLocalGameSessionFallback(nextSession);
+      return nextSession;
+    }
+    throw new Error(formatAppError(error));
+  }
+
+  if (!data) {
+    const latest = await apiGetGameSession(session.id, session.couple_key);
+    if (
+      latest &&
+      latest.state.kind === 'hearts_grid' &&
+      latest.round_number > session.round_number &&
+      latest.status === 'active' &&
+      latest.state.lastMoveIndex === null
+    ) {
+      return latest as GameSessionRecord<HeartsGridState>;
+    }
+    throw new Error(
+      formatAppError(
+        new Error('Stale move: round changed before reset could be saved.')
+      )
+    );
+  }
+
+  return data as GameSessionRecord<HeartsGridState>;
+}
+
+export async function apiSubmitQuizRound(
+  session: GameSessionRecord<KnowMeQuizState>,
+  userId: string,
+  userAnswers: Record<string, number>,
+  userGuesses: Record<string, number>,
+  senderName?: string
+): Promise<GameSessionRecord<KnowMeQuizState>> {
+  let latest: GameSessionRecord<KnowMeQuizState> = session;
+
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (attempt > 0) {
+      const refetched = await apiGetGameSession(session.id, session.couple_key);
+      if (refetched && refetched.state.kind === 'know_me_quiz') {
+        latest = refetched as GameSessionRecord<KnowMeQuizState>;
+      }
+    }
+
+    const nextState = submitKnowMeQuizAnswers(
+      latest.state,
+      userId,
+      userAnswers,
+      userGuesses
+    );
+    const bothDone =
+      nextState.completedUsers.includes(nextState.p1UserId) &&
+      nextState.completedUsers.includes(nextState.p2UserId);
+    const nowIso = new Date().toISOString();
+
+    const candidate: GameSessionRecord<KnowMeQuizState> = {
+      ...latest,
+      state: nextState,
+      status: bothDone ? 'completed' : 'active',
+      round_number: latest.round_number + 1,
+      updated_at: nowIso,
+    };
+
+    const { data, error } = await supabase
+      .from('game_sessions')
+      .update({
+        state: candidate.state,
+        status: candidate.status,
+        round_number: candidate.round_number,
+        updated_at: candidate.updated_at,
+      })
+      .eq('id', latest.id)
+      .eq('round_number', latest.round_number)
+      .select()
+      .maybeSingle();
+
+    if (error) {
+      if (isMissingSchemaError(error)) {
+        const local = await apiGetGameSession(session.id, session.couple_key);
+        const mergedState =
+          local && local.state.kind === 'know_me_quiz'
+            ? (mergeConcurrentGameState(
+                local.state,
+                candidate.state,
+                userId
+              ) as KnowMeQuizState)
+            : candidate.state;
+        const merged: GameSessionRecord<KnowMeQuizState> = {
+          ...candidate,
+          state: mergedState,
+          status:
+            mergedState.completedUsers.length >= 2 ? 'completed' : 'active',
+        };
+        await saveLocalGameSessionFallback(merged);
+        return merged;
+      }
+      throw new Error(formatAppError(error));
+    }
+
+    if (data) {
+      const opponentId =
+        userId === latest.created_by ? latest.partner_id : latest.created_by;
+      if (opponentId) {
+        sendNotificationToPartner(
+          opponentId,
+          'Know Me Quiz',
+          bothDone
+            ? `${senderName || 'Your partner'} finished the quiz — see your score.`
+            : `${senderName || 'Your partner'} submitted their answers — your turn.`,
+          {
+            type: 'game_turn',
+            sessionId: latest.id,
+            gameType: 'know_me_quiz',
+          }
+        ).catch(() => {});
+      }
+      return data as GameSessionRecord<KnowMeQuizState>;
+    }
+  }
+
+  throw new Error(
+    formatAppError(
+      new Error('Stale move: could not sync quiz answers concurrently.')
+    )
+  );
+}
+
+export async function apiSubmitThisOrThatChoice(
+  session: GameSessionRecord<ThisOrThatState>,
+  userId: string,
+  userChoices: Record<string, 'A' | 'B'>,
+  senderName?: string
+): Promise<GameSessionRecord<ThisOrThatState>> {
+  let latest: GameSessionRecord<ThisOrThatState> = session;
+
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (attempt > 0) {
+      const refetched = await apiGetGameSession(session.id, session.couple_key);
+      if (refetched && refetched.state.kind === 'this_or_that') {
+        latest = refetched as GameSessionRecord<ThisOrThatState>;
+      }
+    }
+
+    const nextState = submitThisOrThatAnswers(latest.state, userId, userChoices);
+    const bothDone =
+      nextState.completedUsers.includes(nextState.p1UserId) &&
+      nextState.completedUsers.includes(nextState.p2UserId);
+    const nowIso = new Date().toISOString();
+
+    const candidate: GameSessionRecord<ThisOrThatState> = {
+      ...latest,
+      state: nextState,
+      status: bothDone ? 'completed' : 'active',
+      round_number: latest.round_number + 1,
+      updated_at: nowIso,
+    };
+
+    const { data, error } = await supabase
+      .from('game_sessions')
+      .update({
+        state: candidate.state,
+        status: candidate.status,
+        round_number: candidate.round_number,
+        updated_at: candidate.updated_at,
+      })
+      .eq('id', latest.id)
+      .eq('round_number', latest.round_number)
+      .select()
+      .maybeSingle();
+
+    if (error) {
+      if (isMissingSchemaError(error)) {
+        const local = await apiGetGameSession(session.id, session.couple_key);
+        const mergedState =
+          local && local.state.kind === 'this_or_that'
+            ? (mergeConcurrentGameState(
+                local.state,
+                candidate.state,
+                userId
+              ) as ThisOrThatState)
+            : candidate.state;
+        const merged: GameSessionRecord<ThisOrThatState> = {
+          ...candidate,
+          state: mergedState,
+          status:
+            mergedState.completedUsers.length >= 2 ? 'completed' : 'active',
+        };
+        await saveLocalGameSessionFallback(merged);
+        return merged;
+      }
+      throw new Error(formatAppError(error));
+    }
+
+    if (data) {
+      const opponentId =
+        userId === latest.created_by ? latest.partner_id : latest.created_by;
+      if (opponentId) {
+        sendNotificationToPartner(
+          opponentId,
+          'This or That',
+          bothDone
+            ? `${senderName || 'Your partner'} finished the deck — view alignment.`
+            : `${senderName || 'Your partner'} picked their preferences.`,
+          {
+            type: 'game_turn',
+            sessionId: latest.id,
+            gameType: 'this_or_that',
+          }
+        ).catch(() => {});
+      }
+      return data as GameSessionRecord<ThisOrThatState>;
+    }
+  }
+
+  throw new Error(
+    formatAppError(
+      new Error('Stale move: could not sync preferences concurrently.')
+    )
+  );
+}
+
+export async function apiSubmitTruthDareTurn(
+  session: GameSessionRecord<TruthDareState>,
+  userId: string,
+  kind: 'truth' | 'dare',
+  promptId: string,
+  promptText: string,
+  responseText: string,
+  senderName?: string
+): Promise<GameSessionRecord<TruthDareState>> {
+  const nextSession = applyTruthDareTurn(
+    session,
+    userId,
+    kind,
+    promptId,
+    promptText,
+    responseText
+  );
+
+  const { data, error } = await supabase
+    .from('game_sessions')
+    .update({
+      state: nextSession.state,
+      current_turn_user_id: nextSession.current_turn_user_id,
+      round_number: nextSession.round_number,
+      updated_at: nextSession.updated_at,
+    })
+    .eq('id', session.id)
+    .eq('round_number', session.round_number)
+    .eq('current_turn_user_id', userId)
+    .select()
+    .maybeSingle();
+
+  if (error) {
+    if (isMissingSchemaError(error)) {
+      await saveLocalGameSessionFallback(nextSession);
+      return nextSession;
+    }
+    throw new Error(formatAppError(error));
+  }
+
+  if (!data) {
+    throw new Error(
+      formatAppError(
+        new Error('Stale move: turn changed before your response saved.')
+      )
+    );
+  }
+
+  const opponentId =
+    userId === session.created_by ? session.partner_id : session.created_by;
+  if (opponentId) {
+    sendNotificationToPartner(
+      opponentId,
+      'Truth or Tender Dare',
+      `${senderName || 'Your partner'} completed a ${kind} — your turn.`,
+      {
+        type: 'game_turn',
+        sessionId: session.id,
+        gameType: 'truth_dare',
+      }
+    ).catch(() => {});
+  }
+
+  return data as GameSessionRecord<TruthDareState>;
+}
+
+export function subscribeToGameSessions(
+  userId: string,
+  partnerId: string,
+  onChange: () => void
+): () => void {
+  if (!userId || !partnerId || userId === 'demo-user-1') return () => {};
+  const coupleKey = getCoupleKey(userId, partnerId);
+
+  const channel = supabase
+    .channel(`game-sessions:${coupleKey}`)
+    .on(
+      'postgres_changes',
+      {
+        event: '*',
+        schema: 'public',
+        table: 'game_sessions',
+        filter: `couple_key=eq.${coupleKey}`,
+      },
+      () => {
+        try {
+          onChange();
+        } catch {
+          // ignore listener errors
+        }
+      }
+    )
+    .subscribe();
+
+  return () => {
+    supabase.removeChannel(channel);
+  };
 }

@@ -19,12 +19,20 @@ import * as Haptics from 'expo-haptics';
 import { Heart, Lock, Delete } from 'lucide-react-native';
 import * as SecureStore from '../utils/storage';
 import { useAuth } from '../utils/auth/useAuth';
-import { getRouteForNotification } from '../utils/notifications';
+import {
+  getRouteForNotification,
+  NotificationRouteTarget,
+  registerForLocalNotifications,
+  scheduleDailyQuestionReminder,
+  scheduleEveningCheckinReminder,
+  scheduleReunionReminders,
+} from '../utils/notifications';
 import {
   registerForPushNotificationsAsync,
   subscribeToPartnerRealtimeAlerts,
   subscribeToSessionSync,
 } from '../lib/notifications';
+import { formatAppError } from '../lib/errors';
 import { syncWidgetsFromServer } from '../lib/widgets/widgetBridge';
 import { ensureUserIdentityKey } from '../lib/supabase/api';
 import {
@@ -78,6 +86,11 @@ export default function RootLayout() {
   const authenticatingRef = useRef(false);
   const lockedRef = useRef(false);
   const whatsNewCheckedRef = useRef(false);
+  const handledNotifIdsRef = useRef<Set<string>>(new Set());
+  const pendingNotifRouteRef = useRef<NotificationRouteTarget | null>(null);
+  const hasUserRef = useRef(false);
+  const isReadyRef = useRef(false);
+  isReadyRef.current = isReady;
 
   const [locked, setLocked] = useState(false);
   const [privacyCurtain, setPrivacyCurtain] = useState(false);
@@ -92,6 +105,44 @@ export default function RootLayout() {
     setLocked(next);
   }, []);
 
+  const flushPendingNotificationRoute = useCallback(() => {
+    if (
+      !isReadyRef.current ||
+      lockedRef.current ||
+      !hasUserRef.current ||
+      !pendingNotifRouteRef.current
+    ) {
+      return;
+    }
+    const target = pendingNotifRouteRef.current;
+    pendingNotifRouteRef.current = null;
+    setTimeout(() => {
+      try {
+        router.push(target as any);
+      } catch (e) {
+        console.warn('Navigation from notification failed:', formatAppError(e));
+      }
+    }, 120);
+  }, []);
+
+  const handleNotificationResponse = useCallback(
+    (response: any) => {
+      if (!response?.notification) return;
+      const identifier = response.notification?.request?.identifier;
+      if (identifier && handledNotifIdsRef.current.has(identifier)) {
+        return;
+      }
+      const route = getRouteForNotification(response.notification);
+      if (!route) return;
+      if (identifier) {
+        handledNotifIdsRef.current.add(identifier);
+      }
+      pendingNotifRouteRef.current = route;
+      flushPendingNotificationRoute();
+    },
+    [flushPendingNotificationRoute]
+  );
+
   const markUnlocked = useCallback(() => {
     unlockCooldownUntilRef.current = Date.now() + UNLOCK_COOLDOWN_MS;
     wasBackgroundRef.current = false;
@@ -100,7 +151,8 @@ export default function RootLayout() {
     setShowPinPad(false);
     setPinEntry('');
     setPinError('');
-  }, [updateLockedState]);
+    flushPendingNotificationRoute();
+  }, [updateLockedState, flushPendingNotificationRoute]);
 
   const promptBiometricUnlock = useCallback(async () => {
     if (Platform.OS === 'web' || authenticatingRef.current) return;
@@ -164,6 +216,7 @@ export default function RootLayout() {
       );
       const parsed = stored ? JSON.parse(stored) : null;
       const userId = parsed?.id;
+      hasUserRef.current = Boolean(userId);
 
       if (userId && userId !== 'demo-user-1') {
         ensureUserIdentityKey(userId).catch(() => {});
@@ -190,10 +243,11 @@ export default function RootLayout() {
           activeRealtimePairRef.current = null;
         }
       }
+      flushPendingNotificationRoute();
     } catch {
       // non-fatal
     }
-  }, []);
+  }, [flushPendingNotificationRoute]);
 
   const handlePinDigit = async (digit: string) => {
     if (Platform.OS !== 'web') {
@@ -271,7 +325,21 @@ export default function RootLayout() {
             if (bioEnabled) {
               promptBiometricUnlock();
             }
+          } else {
+            flushPendingNotificationRoute();
           }
+
+          registerForLocalNotifications()
+            .then((granted) => {
+              if (granted) {
+                scheduleDailyQuestionReminder().catch(() => {});
+                scheduleEveningCheckinReminder().catch(() => {});
+                if (parsed?.reunion_date) {
+                  scheduleReunionReminders(parsed.reunion_date).catch(() => {});
+                }
+              }
+            })
+            .catch(() => {});
 
           if (!whatsNewCheckedRef.current && userId && userId !== 'demo-user-1') {
             whatsNewCheckedRef.current = true;
@@ -286,7 +354,7 @@ export default function RootLayout() {
           }
         }
       } catch (e) {
-        console.warn('Bootstrap error:', e);
+        console.warn('Bootstrap error:', formatAppError(e));
       }
     };
 
@@ -299,7 +367,13 @@ export default function RootLayout() {
     return () => {
       unsubSession();
     };
-  }, [isReady, promptBiometricUnlock, syncUserSessionServices, updateLockedState]);
+  }, [
+    isReady,
+    promptBiometricUnlock,
+    syncUserSessionServices,
+    updateLockedState,
+    flushPendingNotificationRoute,
+  ]);
 
   useEffect(() => {
     if (Platform.OS === 'web') return;
@@ -389,17 +463,20 @@ export default function RootLayout() {
 
         responseListener.current =
           Notifications.addNotificationResponseReceivedListener((response: any) => {
-            const route = getRouteForNotification(response.notification);
-            if (route) {
-              try {
-                router.push(route as any);
-              } catch (e) {
-                console.warn('Navigation from notification failed:', e);
-              }
-            }
+            handleNotificationResponse(response);
           });
+
+        if (Notifications.getLastNotificationResponseAsync) {
+          Notifications.getLastNotificationResponseAsync()
+            .then((response: any) => {
+              if (response) {
+                handleNotificationResponse(response);
+              }
+            })
+            .catch(() => {});
+        }
       } catch (e) {
-        console.warn('Failed to attach notification listeners:', e);
+        console.warn('Failed to attach notification listeners:', formatAppError(e));
       }
     }
 
@@ -412,7 +489,7 @@ export default function RootLayout() {
       }
       realtimeUnsubRef.current?.();
     };
-  }, []);
+  }, [handleNotificationResponse]);
 
   if (!isReady) return null;
 

@@ -11,6 +11,7 @@ import Animated, {
   withSpring,
 } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
+import { THEME } from '../../constants/theme';
 
 export interface CardProps {
   children: React.ReactNode;
@@ -39,7 +40,7 @@ export const Card: React.FC<CardProps> = ({
 
   const handlePressIn = () => {
     if (onPress) {
-      scale.value = withSpring(0.97, { damping: 14, stiffness: 220 });
+      scale.value = withSpring(0.98, { damping: 14, stiffness: 220 });
     }
   };
 
@@ -51,16 +52,18 @@ export const Card: React.FC<CardProps> = ({
 
   const handlePress = () => {
     if (onPress) {
-      if (haptic) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      if (haptic) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
       onPress();
     }
   };
 
-  const baseClasses = `rounded-3xl p-5 border ${
+  const baseClasses = `rounded-[18px] p-5 border ${
     elevated
-      ? 'bg-white border-[#FCA5A5] shadow-xl shadow-black/40'
-      : 'bg-white border-[#FED7D7]'
+      ? 'bg-white border-[#DFC1CA]'
+      : 'bg-white border-[#EED9DF]'
   } ${className}`;
+
+  const shadowStyle = elevated ? THEME.shadow.elevated : THEME.shadow.card;
 
   if (onPress) {
     return (
@@ -68,7 +71,7 @@ export const Card: React.FC<CardProps> = ({
         onPress={handlePress}
         onPressIn={handlePressIn}
         onPressOut={handlePressOut}
-        style={[animatedStyle, style]}
+        style={[shadowStyle, animatedStyle, style]}
         className={baseClasses}
       >
         {children}
@@ -77,7 +80,7 @@ export const Card: React.FC<CardProps> = ({
   }
 
   return (
-    <View style={style} className={baseClasses}>
+    <View style={[shadowStyle, style]} className={baseClasses}>
       {children}
     </View>
   );

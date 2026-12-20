@@ -38,8 +38,12 @@ import {
   AlertTriangle,
   X,
   Bell,
+  Heart,
+  Plus,
+  Trash2,
 } from 'lucide-react-native';
 import { Calendar } from 'react-native-calendars';
+import { differenceInDays, format } from 'date-fns';
 import { sendSelfTestNotification } from '../../lib/notifications';
 import {
   apiGetMe,
@@ -47,8 +51,11 @@ import {
   apiUnpair,
   apiUpdateProfile,
   apiUploadFile,
-  formatSupabaseError,
 } from '../../lib/supabase/api';
+import { formatAppError } from '../../lib/errors';
+import { LOVE_LANGUAGES } from '../../lib/engagement/streaks';
+import { useEngagementStore } from '../../stores/useEngagementStore';
+import { useDemoStore } from '../../stores/useDemoStore';
 import {
   supabase,
   SUPABASE_URL,
@@ -103,6 +110,11 @@ export default function SettingsScreen() {
   const [pinEnabled, setPinEnabled] = useState(false);
   const [showPinModal, setShowPinModal] = useState(false);
   const [pinDraft, setPinDraft] = useState('');
+  const [showCountdownModal, setShowCountdownModal] = useState(false);
+  const [countdownTitle, setCountdownTitle] = useState('');
+  const [countdownCategory, setCountdownCategory] = useState('Trip');
+  const [countdownDateStr, setCountdownDateStr] = useState('');
+  const [savingCountdown, setSavingCountdown] = useState(false);
 
   const setReunionDate = useReunionStore((state) => state.setReunionDate);
   const setAnniversaryDate = useReunionStore(
@@ -110,6 +122,31 @@ export default function SettingsScreen() {
   );
   const setLastSeenTogetherAt = useReunionStore(
     (state) => state.setLastSeenTogetherAt
+  );
+
+  const demoLoveLanguage = useDemoStore((state) => state.loveLanguage);
+  const demoPartnerLoveLanguage = useDemoStore(
+    (state) => state.partnerLoveLanguage
+  );
+  const demoCountdowns = useDemoStore((state) => state.countdowns);
+  const setDemoLoveLanguage = useDemoStore((state) => state.setLoveLanguage);
+  const addDemoCountdown = useDemoStore((state) => state.addCountdown);
+  const deleteDemoCountdown = useDemoStore((state) => state.deleteCountdown);
+
+  const engLoveLanguage = useEngagementStore((state) => state.loveLanguage);
+  const engCountdowns = useEngagementStore((state) => state.countdowns);
+  const hydrateEngagement = useEngagementStore((state) => state.hydrate);
+  const syncEngagementProfile = useEngagementStore(
+    (state) => state.syncFromProfile
+  );
+  const updateEngagementLoveLanguage = useEngagementStore(
+    (state) => state.updateLoveLanguage
+  );
+  const addEngagementCountdown = useEngagementStore(
+    (state) => state.addCountdown
+  );
+  const deleteEngagementCountdown = useEngagementStore(
+    (state) => state.deleteCountdown
   );
 
   const loadSettingsUser = useCallback(() => {
@@ -143,6 +180,7 @@ export default function SettingsScreen() {
             setLastSeenTogetherAt(u.last_seen_together_at);
           }
           if (u.id && u.id !== 'demo-user-1') {
+            hydrateEngagement(u.id, u.partner_id).catch(() => {});
             getOrCreateIdentityKeyPair(u.id)
               .then((pair) => setMyPublicKey(pair.publicKey))
               .catch(() => {});
@@ -151,6 +189,8 @@ export default function SettingsScreen() {
               .then((me) => {
                 if (me) {
                   setCurrentUser(me);
+                  syncEngagementProfile(me);
+                  hydrateEngagement(me.id, me.partner_id).catch(() => {});
                   SecureStore.setItemAsync(
                     'couple_app_user',
                     JSON.stringify(me)
@@ -188,7 +228,13 @@ export default function SettingsScreen() {
         }
       }
     });
-  }, [setReunionDate, setAnniversaryDate, setLastSeenTogetherAt]);
+  }, [
+    setReunionDate,
+    setAnniversaryDate,
+    setLastSeenTogetherAt,
+    hydrateEngagement,
+    syncEngagementProfile,
+  ]);
 
   useFocusEffect(
     useCallback(() => {
@@ -197,6 +243,13 @@ export default function SettingsScreen() {
   );
 
   const isDemo = currentUser?.id === 'demo-user-1';
+  const activeLoveLanguage = isDemo
+    ? demoLoveLanguage
+    : engLoveLanguage || currentUser?.love_language || null;
+  const partnerLoveLanguage = isDemo
+    ? demoPartnerLoveLanguage
+    : currentUser?.partner_love_language || null;
+  const activeCountdowns = isDemo ? demoCountdowns : engCountdowns;
   const partnerPublicKey = currentUser?.partner_public_key || null;
   const e2eeActive = Boolean(
     currentUser?.partner_id && myPublicKey && partnerPublicKey
@@ -244,9 +297,81 @@ export default function SettingsScreen() {
         }
       }
     } catch (e: any) {
-      showToast(formatSupabaseError(e), 'error', 4000);
+      showToast(formatAppError(e, 'media'), 'error', 4000);
     } finally {
       setUploadingAvatar(false);
+    }
+  };
+
+  const handleSelectLoveLanguage = async (lang: string) => {
+    if (!currentUser?.id) return;
+    try {
+      if (isDemo) {
+        setDemoLoveLanguage(lang);
+      } else {
+        await updateEngagementLoveLanguage(currentUser.id, lang);
+      }
+      const updated = { ...currentUser, love_language: lang };
+      setCurrentUser(updated);
+      await SecureStore.setItemAsync(
+        'couple_app_user',
+        JSON.stringify(updated)
+      ).catch(() => {});
+      showToast(`Love language: ${lang}`, 'love');
+    } catch (err) {
+      showToast(formatAppError(err), 'error', 3600);
+    }
+  };
+
+  const handleAddCountdown = async () => {
+    const cleanTitle = countdownTitle.trim();
+    if (!cleanTitle || !countdownDateStr || savingCountdown) {
+      showToast('Enter a title and choose a date first.', 'info');
+      return;
+    }
+    const targetIso = new Date(`${countdownDateStr}T00:00:00`).toISOString();
+    setSavingCountdown(true);
+    try {
+      if (isDemo) {
+        addDemoCountdown({
+          title: cleanTitle,
+          targetDate: targetIso,
+          category: countdownCategory,
+        });
+      } else if (currentUser?.id) {
+        await addEngagementCountdown({
+          userId: currentUser.id,
+          partnerId: currentUser?.partner_id,
+          title: cleanTitle,
+          targetDate: targetIso,
+          category: countdownCategory,
+        });
+      }
+      setCountdownTitle('');
+      setCountdownDateStr('');
+      setShowCountdownModal(false);
+      showToast('Countdown added', 'success');
+    } catch (err) {
+      showToast(formatAppError(err), 'error', 3600);
+    } finally {
+      setSavingCountdown(false);
+    }
+  };
+
+  const handleDeleteCountdown = async (id: string) => {
+    try {
+      if (isDemo) {
+        deleteDemoCountdown(id);
+      } else {
+        await deleteEngagementCountdown(
+          id,
+          currentUser?.id,
+          currentUser?.partner_id
+        );
+      }
+      showToast('Countdown removed', 'info');
+    } catch (err) {
+      showToast(formatAppError(err), 'error', 3600);
     }
   };
 
@@ -290,10 +415,10 @@ export default function SettingsScreen() {
           anniversaryDate: anniversaryIso,
           reunionDate: isoDate,
           isPaired: Boolean(merged.partner_id),
-          userId: merged.id,
-          partnerId: merged.partner_id,
-          supabaseUrl: SUPABASE_URL,
-          supabaseAnonKey: SUPABASE_ANON_KEY,
+          userId: null,
+          partnerId: null,
+          supabaseUrl: undefined,
+          supabaseAnonKey: undefined,
         });
         showToast('Profile saved', 'success');
         return;
@@ -334,7 +459,7 @@ export default function SettingsScreen() {
       });
       showToast('Profile saved', 'success');
     } catch (e: any) {
-      showToast(formatSupabaseError(e), 'error', 4000);
+      showToast(formatAppError(e), 'error', 4000);
     } finally {
       setSaving(false);
     }
@@ -363,7 +488,7 @@ export default function SettingsScreen() {
       await SecureStore.setItemAsync('couple_app_user', JSON.stringify(updated));
       showToast('New pairing code generated', 'info');
     } catch (e: any) {
-      showToast(formatSupabaseError(e), 'error', 4000);
+      showToast(formatAppError(e), 'error', 4000);
     } finally {
       setRotatingCode(false);
     }
@@ -383,7 +508,7 @@ export default function SettingsScreen() {
         );
         showToast('Partner link removed', 'info');
       } catch (e: any) {
-        showToast(formatSupabaseError(e), 'error', 4000);
+        showToast(formatAppError(e), 'error', 4000);
       } finally {
         setUnpairing(false);
       }
@@ -437,7 +562,7 @@ export default function SettingsScreen() {
         setBiometricEnabled(true);
         showToast('Biometric lock enabled', 'success');
       } catch (e: any) {
-        Alert.alert('Biometric Error', e?.message || 'Could not enable lock.');
+        showToast(formatAppError(e, 'permission'), 'error', 4000);
       }
     } else {
       await setBiometricLockEnabled(false);
@@ -464,11 +589,8 @@ export default function SettingsScreen() {
         next ? 'Screenshots blocked' : 'Screenshots allowed',
         'info'
       );
-    } catch {
-      Alert.alert(
-        'Unavailable',
-        'Could not update screenshot protection on this device.'
-      );
+    } catch (e: any) {
+      showToast(formatAppError(e, 'permission'), 'error', 4000);
     }
   };
 
@@ -670,6 +792,102 @@ export default function SettingsScreen() {
               </>
             )}
           </TouchableOpacity>
+        </View>
+
+        {/* Love Language Selector */}
+        <View style={styles.pairCard}>
+          <View style={styles.loveHeaderRow}>
+            <View style={styles.loveTitleWrap}>
+              <Heart size={15} color={THEME.colors.brand} fill={THEME.colors.brand} />
+              <Text style={styles.loveTitle}>My Love Language</Text>
+            </View>
+            {partnerLoveLanguage ? (
+              <Text style={styles.partnerLoveBadge}>
+                {currentUser?.partner_name || 'Partner'}: {partnerLoveLanguage}
+              </Text>
+            ) : null}
+          </View>
+          <Text style={styles.loveSub}>
+            Helps {currentUser?.partner_name || 'your partner'} love you in the
+            ways that feel most personal.
+          </Text>
+          <View style={styles.loveChipsWrap}>
+            {LOVE_LANGUAGES.map((lang) => {
+              const active = activeLoveLanguage === lang;
+              return (
+                <TouchableOpacity
+                  key={lang}
+                  style={[styles.loveChip, active && styles.loveChipActive]}
+                  onPress={() => handleSelectLoveLanguage(lang)}
+                  activeOpacity={0.82}
+                >
+                  <Text
+                    style={[
+                      styles.loveChipText,
+                      active && styles.loveChipTextActive,
+                    ]}
+                  >
+                    {lang}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </View>
+
+        {/* Shared Countdowns */}
+        <View style={styles.pairCard}>
+          <View style={styles.loveHeaderRow}>
+            <View style={styles.loveTitleWrap}>
+              <CalendarDays size={15} color={THEME.colors.brand} />
+              <Text style={styles.loveTitle}>Shared Countdowns</Text>
+            </View>
+            <TouchableOpacity
+              style={styles.copyBtn}
+              onPress={() => setShowCountdownModal(true)}
+              activeOpacity={0.8}
+            >
+              <Plus size={13} color={THEME.colors.ink} />
+              <Text style={styles.copyBtnText}>Add</Text>
+            </TouchableOpacity>
+          </View>
+
+          {activeCountdowns.length === 0 ? (
+            <Text style={styles.loveSub}>
+              Add trips, anniversaries, or milestones you are both looking
+              forward to.
+            </Text>
+          ) : (
+            <View style={{ gap: 8, marginTop: 6 }}>
+              {activeCountdowns.map((cd) => {
+                const target = new Date(cd.target_date);
+                const daysLeft = Number.isNaN(target.getTime())
+                  ? 0
+                  : Math.max(0, differenceInDays(target, new Date()));
+                return (
+                  <View key={cd.id} style={styles.countdownMiniRow}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.countdownMiniTitle}>{cd.title}</Text>
+                      <Text style={styles.countdownMiniMeta}>
+                        {cd.category} · {daysLeft}{' '}
+                        {daysLeft === 1 ? 'day' : 'days'} ·{' '}
+                        {Number.isNaN(target.getTime())
+                          ? cd.target_date
+                          : format(target, 'MMM d, yyyy')}
+                      </Text>
+                    </View>
+                    <TouchableOpacity
+                      onPress={() => handleDeleteCountdown(cd.id)}
+                      hitSlop={10}
+                      style={{ padding: 6 }}
+                    >
+                      <Trash2 size={14} color={THEME.colors.inkMuted} />
+                    </TouchableOpacity>
+                  </View>
+                );
+              })}
+            </View>
+          )}
         </View>
 
         {/* Pairing Code & Connection Card */}
@@ -1018,6 +1236,102 @@ export default function SettingsScreen() {
           <Text style={styles.logoutText}>Sign out</Text>
         </TouchableOpacity>
       </ScrollView>
+
+      {/* Add Countdown Modal */}
+      <Modal
+        visible={showCountdownModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowCountdownModal(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.calendarCard}>
+            <View style={styles.safetyHeader}>
+              <Text style={styles.safetyTitle}>New Countdown</Text>
+              <TouchableOpacity
+                onPress={() => setShowCountdownModal(false)}
+                style={styles.safetyCloseBtn}
+              >
+                <X size={16} color={THEME.colors.ink} />
+              </TouchableOpacity>
+            </View>
+
+            <TextInput
+              style={[styles.input, { marginBottom: 10 }]}
+              placeholder="e.g. Weekend trip together"
+              placeholderTextColor={THEME.colors.inkMuted}
+              value={countdownTitle}
+              onChangeText={setCountdownTitle}
+            />
+
+            <View style={styles.loveChipsWrap}>
+              {(['Trip', 'Anniversary', 'Reunion', 'Milestone'] as const).map(
+                (cat) => {
+                  const active = countdownCategory === cat;
+                  return (
+                    <TouchableOpacity
+                      key={cat}
+                      onPress={() => setCountdownCategory(cat)}
+                      style={[styles.loveChip, active && styles.loveChipActive]}
+                    >
+                      <Text
+                        style={[
+                          styles.loveChipText,
+                          active && styles.loveChipTextActive,
+                        ]}
+                      >
+                        {cat}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                }
+              )}
+            </View>
+
+            <Calendar
+              minDate={format(new Date(), 'yyyy-MM-dd')}
+              onDayPress={(day: any) => setCountdownDateStr(day.dateString)}
+              markedDates={
+                countdownDateStr
+                  ? {
+                      [countdownDateStr]: {
+                        selected: true,
+                        selectedColor: THEME.colors.brand,
+                      },
+                    }
+                  : {}
+              }
+              theme={{
+                backgroundColor: THEME.colors.surface,
+                calendarBackground: THEME.colors.surface,
+                todayTextColor: THEME.colors.accent,
+                arrowColor: THEME.colors.ink,
+                dayTextColor: THEME.colors.ink,
+                monthTextColor: THEME.colors.ink,
+              }}
+            />
+
+            <TouchableOpacity
+              style={[
+                styles.safetyCopyBtn,
+                { marginTop: 12 },
+                (!countdownTitle.trim() || !countdownDateStr || savingCountdown) && {
+                  opacity: 0.5,
+                },
+              ]}
+              onPress={handleAddCountdown}
+              disabled={
+                !countdownTitle.trim() || !countdownDateStr || savingCountdown
+              }
+              activeOpacity={0.85}
+            >
+              <Text style={styles.safetyCopyText}>
+                {savingCountdown ? 'Saving...' : 'Save countdown'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
 
       {/* Safety Number Modal */}
       <Modal
@@ -1735,5 +2049,81 @@ const styles = StyleSheet.create({
     color: THEME.colors.ink,
     fontWeight: '600',
     fontSize: 13,
+  },
+  loveHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    marginBottom: 6,
+  },
+  loveTitleWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+  },
+  loveTitle: {
+    fontFamily: THEME.fonts.serif,
+    fontSize: 17,
+    fontWeight: '600',
+    color: THEME.colors.ink,
+  },
+  partnerLoveBadge: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: THEME.colors.brand,
+  },
+  loveSub: {
+    fontSize: 12.5,
+    color: THEME.colors.inkSecondary,
+    lineHeight: 18,
+    marginBottom: 10,
+  },
+  loveChipsWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 7,
+    marginBottom: 6,
+  },
+  loveChip: {
+    backgroundColor: THEME.colors.surfaceMuted,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: THEME.radii.pill,
+  },
+  loveChipActive: {
+    backgroundColor: THEME.colors.brand,
+    borderColor: THEME.colors.brand,
+  },
+  loveChipText: {
+    fontSize: 12,
+    fontWeight: '500',
+    color: THEME.colors.ink,
+  },
+  loveChipTextActive: {
+    color: '#FFFFFF',
+    fontWeight: '600',
+  },
+  countdownMiniRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: THEME.colors.bg,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
+    borderRadius: THEME.radii.control,
+    padding: 11,
+  },
+  countdownMiniTitle: {
+    fontSize: 13.5,
+    fontWeight: '600',
+    color: THEME.colors.ink,
+  },
+  countdownMiniMeta: {
+    fontSize: 11.5,
+    color: THEME.colors.inkSecondary,
+    marginTop: 2,
   },
 });

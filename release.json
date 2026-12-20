@@ -1,34 +1,26 @@
 {
-  "version": "1.5.0",
-  "versionCode": 6,
-  "title": "Sanctuary Redesign & Real-Time Sync",
+  "version": "1.6.0",
+  "versionCode": 7,
+  "title": "Couple Games, Daily Rhythm & Polished Sync",
   "date": "December 2026",
   "githubRepo": "shinzen-cmd/Boundless",
   "apkDownloadUrl": "https://github.com/shinzen-cmd/Boundless/releases/latest",
   "highlights": [
     {
-      "title": "A calmer, more romantic Home",
-      "description": "Replaced clinical counters with a warm dual-portrait sanctuary, personal greeting, and an intimate touch-and-hold warmth bar."
+      "title": "Four interactive couple games",
+      "description": "Play Hearts & Roses, Know Me Quiz, This or That, and Truth or Tender Dare together alongside the 40-card Conversation Deck."
     },
     {
-      "title": "Under-the-clock mini widgets",
-      "description": "Redesigned Android and iOS widgets into slim 1-row pills that tuck cleanly beneath your lock or home screen clock."
+      "title": "Daily rhythm, streaks & shared countdowns",
+      "description": "Track your daily connection streak, morning-to-night check-ins, what you need today, love languages, and upcoming trip countdowns."
     },
     {
-      "title": "Refined chat & photo viewer",
-      "description": "Floating porcelain composer, softer candlelit bubbles, and full-screen photo opening with one tap."
+      "title": "End-to-end notification deep-linking",
+      "description": "Tap any heartbeat, letter, photo, or game alert from cold start or background to land directly in the right screen."
     },
     {
-      "title": "Reliable fingerprint unlock",
-      "description": "Fixed the Android biometric re-lock loop so unlocking stays unlocked cleanly while you use the app."
-    },
-    {
-      "title": "Real-time notifications everywhere",
-      "description": "Instant alerts when your partner sends a message, photo, voice note, whisper, heartbeat pulse, moment, or letter."
-    },
-    {
-      "title": "Live update & maintenance notices",
-      "description": "Active users see live maintenance status during releases and can update directly when new builds go live."
+      "title": "Unified warm porcelain aesthetic",
+      "description": "Refined #FDF8F8 porcelain and #BD5568 dusty rose editorial styling across every screen, modal, widget, and error notice."
     }
   ]
 }

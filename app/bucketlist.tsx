@@ -23,8 +23,8 @@ import {
   apiAddBucketItem,
   apiToggleBucketItem,
   apiDeleteBucketItem,
-  formatSupabaseError,
 } from '../lib/supabase/api';
+import { formatAppError } from '../lib/errors';
 import { useDemoStore } from '../stores/useDemoStore';
 import { THEME } from '../constants/theme';
 import { showToast } from '../components/ui/Toast';
@@ -122,7 +122,7 @@ export default function BucketListScreen() {
       refetch();
       showToast('Added to bucket list', 'success');
     } catch (e: any) {
-      showToast(formatSupabaseError(e), 'error', 4000);
+      showToast(formatAppError(e), 'error', 4000);
     } finally {
       setAdding(false);
     }
@@ -140,7 +140,7 @@ export default function BucketListScreen() {
       await apiToggleBucketItem(item.id, !item.completed);
       refetch();
     } catch (e: any) {
-      showToast(formatSupabaseError(e), 'error', 4000);
+      showToast(formatAppError(e), 'error', 4000);
     }
   };
 
@@ -155,7 +155,7 @@ export default function BucketListScreen() {
       refetch();
       showToast('Item removed', 'info');
     } catch (e: any) {
-      showToast(formatSupabaseError(e), 'error', 4000);
+      showToast(formatAppError(e), 'error', 4000);
     }
   };
 

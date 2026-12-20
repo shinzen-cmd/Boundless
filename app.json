@@ -2,7 +2,7 @@
   "expo": {
     "name": "Boundless",
     "slug": "boundless",
-    "version": "1.5.0",
+    "version": "1.6.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "boundless",
@@ -24,7 +24,7 @@
       }
     },
     "android": {
-      "versionCode": 6,
+      "versionCode": 7,
       "googleServicesFile": "./google-services.json",
       "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
@@ -65,7 +65,12 @@
     },
     "plugins": [
       "expo-router",
-      "expo-notifications",
+      [
+        "expo-notifications",
+        {
+          "color": "#BD5568"
+        }
+      ],
       "expo-camera",
       "expo-image-picker",
       "expo-local-authentication",

@@ -9,9 +9,11 @@ import {
   Dimensions,
   StyleSheet,
   StatusBar,
+  Platform,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { X } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
+import { THEME } from '../../constants/theme';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 
@@ -29,7 +31,7 @@ export const Modal: React.FC<ModalProps> = ({
   onClose,
   title,
   children,
-  maxHeight = '80%',
+  maxHeight = '82%',
   showCloseButton = true,
 }) => {
   const panY = useRef(new RNAnimated.Value(SCREEN_HEIGHT)).current;
@@ -38,21 +40,23 @@ export const Modal: React.FC<ModalProps> = ({
     if (visible) {
       RNAnimated.spring(panY, {
         toValue: 0,
-        useNativeDriver: true,
+        useNativeDriver: Platform.OS !== 'web',
         bounciness: 4,
         speed: 14,
       }).start();
     } else {
       panY.setValue(SCREEN_HEIGHT);
     }
-  }, [visible]);
+  }, [visible, panY]);
 
   const handleClose = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    if (Platform.OS !== 'web') {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    }
     RNAnimated.timing(panY, {
       toValue: SCREEN_HEIGHT,
       duration: 220,
-      useNativeDriver: true,
+      useNativeDriver: Platform.OS !== 'web',
     }).start(() => onClose());
   };
 
@@ -71,7 +75,7 @@ export const Modal: React.FC<ModalProps> = ({
         } else {
           RNAnimated.spring(panY, {
             toValue: 0,
-            useNativeDriver: true,
+            useNativeDriver: Platform.OS !== 'web',
             bounciness: 4,
           }).start();
         }
@@ -90,16 +94,14 @@ export const Modal: React.FC<ModalProps> = ({
       <View style={styles.overlay}>
         <StatusBar barStyle="dark-content" />
 
-        {/* Backdrop touchable */}
         <TouchableOpacity
           activeOpacity={1}
           onPress={handleClose}
-          style={StyleSheet.absoluteFill}
+          style={styles.backdropTouch}
         >
           <View style={styles.backdrop} />
         </TouchableOpacity>
 
-        {/* Bottom Sheet Modal Container */}
         <RNAnimated.View
           style={[
             styles.sheetContainer,
@@ -109,12 +111,10 @@ export const Modal: React.FC<ModalProps> = ({
             },
           ]}
         >
-          {/* Drag Handle Area */}
           <View {...panResponder.panHandlers} style={styles.handleArea}>
             <View style={styles.handleBar} />
           </View>
 
-          {/* Modal Header */}
           {(title || showCloseButton) && (
             <View style={styles.headerRow}>
               <Text style={styles.titleText}>{title || ''}</Text>
@@ -124,13 +124,12 @@ export const Modal: React.FC<ModalProps> = ({
                   hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                   style={styles.closeBtn}
                 >
-                  <Ionicons name="close" size={20} color="#FFF9F8" />
+                  <X size={18} color={THEME.colors.ink} />
                 </TouchableOpacity>
               )}
             </View>
           )}
 
-          {/* Content */}
           <View style={styles.contentContainer}>{children}</View>
         </RNAnimated.View>
       </View>
@@ -143,25 +142,28 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'flex-end',
   },
+  backdropTouch: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+  },
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(10, 9, 11, 0.75)',
+    backgroundColor: 'rgba(42, 28, 32, 0.45)',
   },
   sheetContainer: {
     width: '100%',
-    backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: 32,
-    borderTopRightRadius: 32,
+    backgroundColor: THEME.colors.surface,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
     borderTopWidth: 1,
     borderLeftWidth: 1,
     borderRightWidth: 1,
-    borderColor: '#FED7D7',
-    paddingBottom: 36,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: -4 },
-    shadowOpacity: 0.5,
-    shadowRadius: 16,
-    elevation: 24,
+    borderColor: THEME.colors.borderStrong,
+    paddingBottom: 34,
+    ...THEME.shadow.elevated,
   },
   handleArea: {
     width: '100%',
@@ -169,34 +171,35 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   handleBar: {
-    width: 44,
-    height: 5,
-    borderRadius: 2.5,
-    backgroundColor: '#FCA5A5',
+    width: 42,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: THEME.colors.borderStrong,
   },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 24,
+    paddingHorizontal: 22,
     paddingBottom: 12,
   },
   titleText: {
-    color: '#FFF9F8',
-    fontSize: 18,
-    fontWeight: '700',
-    letterSpacing: -0.3,
+    fontFamily: THEME.fonts.serif,
+    color: THEME.colors.ink,
+    fontSize: 19,
+    fontWeight: '600',
+    letterSpacing: -0.2,
   },
   closeBtn: {
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    backgroundColor: THEME.colors.surfaceMuted,
     alignItems: 'center',
     justifyContent: 'center',
   },
   contentContainer: {
-    paddingHorizontal: 24,
+    paddingHorizontal: 22,
   },
 });
 

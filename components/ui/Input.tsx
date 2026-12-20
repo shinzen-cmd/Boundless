@@ -15,7 +15,7 @@ import Animated, {
   interpolateColor,
 } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors } from '../../constants/colors';
+import { THEME } from '../../constants/theme';
 
 export interface InputProps extends Omit<TextInputProps, 'style'> {
   label?: string;
@@ -56,11 +56,11 @@ export const Input: React.FC<InputProps> = ({
 
   const animatedContainerStyle = useAnimatedStyle(() => {
     const borderColor = error
-      ? '#EF4444'
+      ? THEME.colors.danger
       : interpolateColor(
           focusProgress.value,
           [0, 1],
-          ['#FED7D7', Colors.primary[500]]
+          [THEME.colors.border, THEME.colors.brand]
         );
 
     return {
@@ -80,39 +80,34 @@ export const Input: React.FC<InputProps> = ({
 
   return (
     <View className={`w-full mb-4 ${containerClassName}`}>
-      {/* Label */}
       {label && (
-        <Text className="text-stone-300 text-xs font-semibold mb-2 ml-1 tracking-wider uppercase">
+        <Text className="text-[#A69096] text-[10.5px] font-semibold mb-1.5 ml-1 tracking-widest uppercase">
           {label}
         </Text>
       )}
 
-      {/* Input Box */}
       <Animated.View
         style={[animatedContainerStyle, style]}
-        className={`flex-row items-center bg-[#F9F9F9] border rounded-2xl px-4 ${
-          multiline ? 'py-3 min-h-[100px] items-start' : 'py-3 min-h-[50px]'
+        className={`flex-row items-center bg-[#F5E6EA] border rounded-xl px-3.5 ${
+          multiline ? 'py-3 min-h-[100px] items-start' : 'py-2.5 min-h-[48px]'
         } ${className}`}
       >
-        {/* Left Icon */}
         {icon && <View className="mr-3">{icon}</View>}
 
-        {/* Text Input */}
         <TextInput
           value={value}
           onChangeText={onChangeText}
           placeholder={placeholder}
-          placeholderTextColor="#6A6267"
+          placeholderTextColor={THEME.colors.inkMuted}
           secureTextEntry={secureTextEntry && isPasswordHidden}
           multiline={multiline}
           onFocus={handleFocus}
           onBlur={handleBlur}
-          className="flex-1 text-[#1A1A1A] text-base font-normal leading-relaxed"
+          className="flex-1 text-[#2A1C20] text-[14.5px] font-normal leading-relaxed"
           style={{ paddingVertical: 0 }}
           {...props}
         />
 
-        {/* Password Eye Toggle */}
         {secureTextEntry && (
           <TouchableOpacity
             activeOpacity={0.7}
@@ -122,27 +117,29 @@ export const Input: React.FC<InputProps> = ({
             <Ionicons
               name={isPasswordHidden ? 'eye-off-outline' : 'eye-outline'}
               size={20}
-              color="#9E9599"
+              color={THEME.colors.inkSecondary}
             />
           </TouchableOpacity>
         )}
 
-        {/* Custom Right Icon */}
         {!secureTextEntry && rightIcon && (
           <View className="ml-2">{rightIcon}</View>
         )}
       </Animated.View>
 
-      {/* Error Message */}
       {error ? (
         <View className="flex-row items-center mt-1.5 ml-1">
-          <Ionicons name="alert-circle-outline" size={14} color="#EF4444" />
-          <Text className="text-[#EF4444] text-xs font-medium ml-1.5">
+          <Ionicons
+            name="alert-circle-outline"
+            size={14}
+            color={THEME.colors.danger}
+          />
+          <Text className="text-[#B83B4A] text-xs font-medium ml-1.5">
             {error}
           </Text>
         </View>
       ) : helperText ? (
-        <Text className="text-stone-400 text-xs font-normal mt-1.5 ml-1">
+        <Text className="text-[#755E64] text-xs font-normal mt-1.5 ml-1">
           {helperText}
         </Text>
       ) : null}

@@ -18,7 +18,8 @@ import { router } from 'expo-router';
 import { X, Undo2, Trash2, Check } from 'lucide-react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import * as SecureStore from '../utils/storage';
-import { apiPublishStatus, formatSupabaseError } from '../lib/supabase/api';
+import { apiPublishStatus } from '../lib/supabase/api';
+import { formatAppError } from '../lib/errors';
 import { useDemoStore } from '../stores/useDemoStore';
 import {
   DoodleStroke,
@@ -148,7 +149,7 @@ export default function DoodleScreen() {
       showToast('Handwritten note shared', 'success');
       router.back();
     } catch (e: any) {
-      showToast(formatSupabaseError(e), 'error', 4000);
+      showToast(formatAppError(e), 'error', 4000);
     } finally {
       setPublishing(false);
     }

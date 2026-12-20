@@ -27,8 +27,8 @@ import {
   apiRotatePairingCode,
   apiUpdateProfile,
   ensureUserIdentityKey,
-  formatSupabaseError,
 } from '../lib/supabase/api';
+import { formatAppError } from '../lib/errors';
 import { supabase } from '../lib/supabase/client';
 import {
   notifySessionUpdated,
@@ -84,7 +84,7 @@ export default function AuthScreen() {
   const handlingUrlRef = useRef(false);
 
   const reportError = useCallback((_title: string, err: any) => {
-    const message = formatSupabaseError(err);
+    const message = formatAppError(err, 'auth');
     showToast(message, 'error', 4200);
   }, []);
 
@@ -148,7 +148,7 @@ export default function AuthScreen() {
 
       if (errDesc) {
         const decoded = decodeURIComponent(errDesc.replace(/\+/g, ' '));
-        showToast(formatSupabaseError(decoded), 'error', 4000);
+        showToast(formatAppError(decoded, 'auth'), 'error', 4000);
         window.history.replaceState({}, '', '/auth');
       }
     }

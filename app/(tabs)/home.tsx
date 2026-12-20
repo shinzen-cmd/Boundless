@@ -5,7 +5,7 @@ import {
   ScrollView,
   TouchableOpacity,
   RefreshControl,
-  Alert,
+  Modal,
   StyleSheet,
   Animated,
   TextInput,
@@ -35,7 +35,11 @@ import {
   PenTool,
   ListChecks,
   Check,
+  Flame,
+  Trash2,
+  X,
 } from 'lucide-react-native';
+import { Calendar } from 'react-native-calendars';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect } from 'expo-router';
@@ -49,13 +53,18 @@ import {
   apiSubmitAnswer,
   apiUpdateMood,
   apiSendMessage,
-  formatSupabaseError,
 } from '../../lib/supabase/api';
-import { sendNotificationToPartner } from '../../lib/notifications';
+import { formatAppError } from '../../lib/errors';
+import {
+  NEED_TODAY_OPTIONS,
+  computeDailyCompletionSummary,
+  getLocalDateKey,
+} from '../../lib/engagement/streaks';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../../lib/supabase/client';
 import { syncWidgetState } from '../../lib/widgets/widgetBridge';
 import { useReunionStore } from '../../stores/useReunionStore';
 import { useDemoStore } from '../../stores/useDemoStore';
+import { useEngagementStore } from '../../stores/useEngagementStore';
 import { getTodaysQuestion, getTodayDateKey } from '../../data/questions';
 import { THEME } from '../../constants/theme';
 import { stripEmojis } from '../../utils/demoUser';
@@ -68,7 +77,6 @@ import {
   getDailyRitualInfo,
   getNextMilestone,
   getPartnerSkyRhythm,
-  SkyIconKind,
 } from '../../utils/coupleMetrics';
 
 const TODAY_QUESTION = getTodaysQuestion();
@@ -94,10 +102,15 @@ export default function HomeScreen() {
   const [localAnswer, setLocalAnswer] = useState<any>(null);
   const [localPings, setLocalPings] = useState<any[]>([]);
   const [myMood, setMyMood] = useState<string | null>(null);
-  const [likedPostIds, setLikedPostIds] = useState<Record<string, boolean>>({});
   const [ritualInput, setRitualInput] = useState('');
   const [ritualSending, setRitualSending] = useState(false);
   const [ritualSentKey, setRitualSentKey] = useState<string | null>(null);
+
+  const [showCountdownModal, setShowCountdownModal] = useState(false);
+  const [countdownTitle, setCountdownTitle] = useState('');
+  const [countdownCategory, setCountdownCategory] = useState('Trip');
+  const [countdownDateStr, setCountdownDateStr] = useState('');
+  const [savingCountdown, setSavingCountdown] = useState(false);
 
   const heartScale = useRef(new Animated.Value(1)).current;
   const ambientBeatScale = useRef(new Animated.Value(1)).current;
@@ -110,9 +123,53 @@ export default function HomeScreen() {
   const demoPings = useDemoStore((state) => state.pings);
   const demoMyAnswer = useDemoStore((state) => state.myAnswer);
   const demoPartnerAnswer = useDemoStore((state) => state.partnerAnswer);
+  const demoStreak = useDemoStore((state) => state.coupleStreak);
+  const demoCheckins = useDemoStore((state) => state.dailyCheckins);
+  const demoCountdowns = useDemoStore((state) => state.countdowns);
+  const demoLikedPostIds = useDemoStore((state) => state.likedPostIds);
+  const demoNeedToday = useDemoStore((state) => state.needToday);
+  const demoLoveLanguage = useDemoStore((state) => state.loveLanguage);
+  const demoPartnerNeedToday = useDemoStore((state) => state.partnerNeedToday);
+  const demoPartnerLoveLanguage = useDemoStore(
+    (state) => state.partnerLoveLanguage
+  );
   const addDemoPing = useDemoStore((state) => state.addPing);
   const addDemoMessage = useDemoStore((state) => state.addMessage);
   const setDemoMyAnswer = useDemoStore((state) => state.setMyAnswer);
+  const toggleDemoPostLike = useDemoStore((state) => state.togglePostLike);
+  const recordDemoCheckin = useDemoStore((state) => state.recordDailyCheckin);
+  const setDemoNeedToday = useDemoStore((state) => state.setNeedToday);
+  const addDemoCountdown = useDemoStore((state) => state.addCountdown);
+  const deleteDemoCountdown = useDemoStore((state) => state.deleteCountdown);
+
+  const engStreak = useEngagementStore((state) => state.streak);
+  const engCheckins = useEngagementStore((state) => state.checkins);
+  const engCountdowns = useEngagementStore((state) => state.countdowns);
+  const engLikedMap = useEngagementStore((state) => state.likedPostIds);
+  const engNeedToday = useEngagementStore((state) => state.needToday);
+  const engLoveLanguage = useEngagementStore((state) => state.loveLanguage);
+  const hydrateEngagement = useEngagementStore((state) => state.hydrate);
+  const syncEngagementProfile = useEngagementStore(
+    (state) => state.syncFromProfile
+  );
+  const seedLikedPostsFromFeed = useEngagementStore(
+    (state) => state.seedLikedPostsFromFeed
+  );
+  const toggleEngagementPostLike = useEngagementStore(
+    (state) => state.togglePostLike
+  );
+  const recordEngagementCheckin = useEngagementStore(
+    (state) => state.recordRitualCheckin
+  );
+  const updateEngagementNeedToday = useEngagementStore(
+    (state) => state.updateNeedToday
+  );
+  const addEngagementCountdown = useEngagementStore(
+    (state) => state.addCountdown
+  );
+  const deleteEngagementCountdown = useEngagementStore(
+    (state) => state.deleteCountdown
+  );
 
   const loadStoredUser = useCallback(async () => {
     const stored = await SecureStore.getItemAsync('couple_app_user');
@@ -179,7 +236,16 @@ export default function HomeScreen() {
     if (profile?.mood) {
       setMyMood(stripEmojis(profile.mood));
     }
-  }, [profile?.mood]);
+    if (profile && !isDemo) {
+      syncEngagementProfile(profile);
+    }
+  }, [profile, isDemo, syncEngagementProfile]);
+
+  useEffect(() => {
+    if (profile?.id && !isDemo) {
+      hydrateEngagement(profile.id, profile?.partner_id);
+    }
+  }, [profile?.id, profile?.partner_id, isDemo, hydrateEngagement]);
 
   // Fetch partner's status feed & uploaded photos
   const { data: partnerStatuses = [], refetch: refetchStatuses } = useQuery({
@@ -189,6 +255,12 @@ export default function HomeScreen() {
     enabled: !!profile?.partner_id && !isDemo,
     refetchInterval: 8000,
   });
+
+  useEffect(() => {
+    if (!isDemo && currentUser?.id && partnerStatuses.length > 0) {
+      seedLikedPostsFromFeed(partnerStatuses, currentUser.id);
+    }
+  }, [isDemo, currentUser?.id, partnerStatuses, seedLikedPostsFromFeed]);
 
   // Fetch recent pings
   const { data: serverPings = [], refetch: refetchPings } = useQuery({
@@ -206,13 +278,20 @@ export default function HomeScreen() {
 
   // Fetch today's answers
   const { data: serverAnswers = [], refetch: refetchAnswers } = useQuery({
-    queryKey: ['dailyAnswers', TODAY_DATE, currentUser?.id, profile?.partner_id],
+    queryKey: [
+      'dailyAnswers',
+      TODAY_DATE,
+      currentUser?.id,
+      profile?.partner_id,
+      profile?.partner_public_key,
+    ],
     queryFn: () =>
       currentUser?.id
         ? apiGetAnswers(
             TODAY_DATE,
             currentUser.id,
-            profile?.partner_id || undefined
+            profile?.partner_id || undefined,
+            profile?.partner_public_key || undefined
           )
         : [],
     enabled: !!currentUser?.id && !isDemo,
@@ -394,8 +473,16 @@ export default function HomeScreen() {
 
     if (isDemo) {
       addDemoPing(newPing);
+      recordDemoCheckin({ ritualType: 'heartbeat', mood: myMood });
     } else {
       setLocalPings((prev) => [newPing, ...prev]);
+      recordEngagementCheckin({
+        userId: currentUser.id,
+        partnerId: profile.partner_id,
+        ritualType: 'heartbeat',
+        mood: myMood,
+        senderName: profile?.name || currentUser?.name,
+      }).catch(() => {});
     }
 
     showToast('Heartbeat sent', 'love');
@@ -436,8 +523,36 @@ export default function HomeScreen() {
       setCurrentUser(updatedUser);
       await SecureStore.setItemAsync('couple_app_user', JSON.stringify(updatedUser));
       showToast('Status updated', 'info');
-    } catch {
-      // saved locally
+    } catch (err) {
+      showToast(formatAppError(err), 'error', 3600);
+    }
+  };
+
+  const handleSelectNeedToday = async (need: string) => {
+    if (!currentUser?.id) return;
+    if (Platform.OS !== 'web') {
+      Haptics.selectionAsync().catch(() => {});
+    }
+    try {
+      if (isDemo) {
+        setDemoNeedToday(need);
+      } else {
+        await updateEngagementNeedToday(
+          currentUser.id,
+          need,
+          profile?.partner_id,
+          profile?.name || currentUser?.name
+        );
+      }
+      const updatedUser = { ...currentUser, need_today: need };
+      setCurrentUser(updatedUser);
+      await SecureStore.setItemAsync(
+        'couple_app_user',
+        JSON.stringify(updatedUser)
+      ).catch(() => {});
+      showToast(`Shared: ${need}`, 'love');
+    } catch (err) {
+      showToast(formatAppError(err), 'error', 3600);
     }
   };
 
@@ -448,6 +563,7 @@ export default function HomeScreen() {
     try {
       if (isDemo) {
         setDemoMyAnswer({ user_id: currentUser.id, answer_text: text });
+        recordDemoCheckin({ ritualType: 'prompt', mood: myMood });
         setAnswerInput('');
         showToast('Reply recorded', 'success');
         return;
@@ -457,33 +573,53 @@ export default function HomeScreen() {
         profile?.partner_id || undefined,
         text,
         TODAY_DATE,
-        TODAY_QUESTION.id
+        TODAY_QUESTION.id,
+        profile?.partner_public_key || undefined
       );
+      recordEngagementCheckin({
+        userId: currentUser.id,
+        partnerId: profile?.partner_id,
+        ritualType: 'prompt',
+        mood: myMood,
+        senderName: profile?.name || currentUser?.name,
+      }).catch(() => {});
       setLocalAnswer({ user_id: currentUser.id, answer_text: text });
       setAnswerInput('');
       refetchAnswers();
       showToast('Reply recorded', 'success');
     } catch (e: any) {
-      showToast(formatSupabaseError(e), 'error', 4000);
+      showToast(formatAppError(e), 'error', 4000);
     } finally {
       setSubmittingAnswer(false);
     }
   };
 
-  const handleLikePost = (postId: string) => {
+  const isPostLiked = useCallback(
+    (postId: string) =>
+      isDemo
+        ? demoLikedPostIds.includes(postId)
+        : Boolean(engLikedMap[postId]),
+    [isDemo, demoLikedPostIds, engLikedMap]
+  );
+
+  const handleLikePost = async (postId: string) => {
+    if (!currentUser?.id) return;
     if (Platform.OS !== 'web') {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
     }
-    const isLiking = !likedPostIds[postId];
-    setLikedPostIds((prev) => ({ ...prev, [postId]: isLiking }));
-
-    if (isLiking && profile?.partner_id && !isDemo) {
-      sendNotificationToPartner(
-        profile.partner_id,
-        'New reaction',
-        `${profile?.name || currentUser?.name || 'Your partner'} liked your moment.`,
-        { type: 'like', postId }
-      );
+    if (isDemo) {
+      toggleDemoPostLike(postId, currentUser.id);
+      return;
+    }
+    try {
+      await toggleEngagementPostLike({
+        postId,
+        userId: currentUser.id,
+        partnerId: profile?.partner_id,
+        senderName: profile?.name || currentUser?.name,
+      });
+    } catch (err) {
+      showToast(formatAppError(err), 'error', 3600);
     }
   };
 
@@ -586,6 +722,83 @@ export default function HomeScreen() {
 
   const ritualInfo = useMemo(() => getDailyRitualInfo(now), [now]);
 
+  const activeStreak = isDemo ? demoStreak : engStreak;
+  const activeCheckins = isDemo ? demoCheckins : engCheckins;
+  const activeCountdowns = isDemo ? demoCountdowns : engCountdowns;
+  const activeNeedToday = isDemo ? demoNeedToday : engNeedToday;
+  const activeLoveLanguage = isDemo
+    ? demoLoveLanguage
+    : engLoveLanguage || profile?.love_language || null;
+  const partnerNeedToday = isDemo
+    ? demoPartnerNeedToday
+    : profile?.partner_need_today || null;
+  const partnerLoveLanguage = isDemo
+    ? demoPartnerLoveLanguage
+    : profile?.partner_love_language || null;
+
+  const dailySummary = useMemo(
+    () =>
+      computeDailyCompletionSummary(
+        activeCheckins,
+        currentUser?.id || 'demo-user-1',
+        profile?.partner_id,
+        getLocalDateKey(now)
+      ),
+    [activeCheckins, currentUser?.id, profile?.partner_id, now]
+  );
+
+  const handleAddCountdown = async () => {
+    const cleanTitle = countdownTitle.trim();
+    if (!cleanTitle || !countdownDateStr || savingCountdown) {
+      showToast('Enter a title and choose a date first.', 'info');
+      return;
+    }
+    const targetIso = new Date(`${countdownDateStr}T00:00:00`).toISOString();
+    setSavingCountdown(true);
+    try {
+      if (isDemo) {
+        addDemoCountdown({
+          title: cleanTitle,
+          targetDate: targetIso,
+          category: countdownCategory,
+        });
+      } else if (currentUser?.id) {
+        await addEngagementCountdown({
+          userId: currentUser.id,
+          partnerId: profile?.partner_id,
+          title: cleanTitle,
+          targetDate: targetIso,
+          category: countdownCategory,
+        });
+      }
+      setCountdownTitle('');
+      setCountdownDateStr('');
+      setShowCountdownModal(false);
+      showToast('Countdown added', 'success');
+    } catch (err) {
+      showToast(formatAppError(err), 'error', 3600);
+    } finally {
+      setSavingCountdown(false);
+    }
+  };
+
+  const handleDeleteCountdown = async (id: string) => {
+    try {
+      if (isDemo) {
+        deleteDemoCountdown(id);
+      } else {
+        await deleteEngagementCountdown(
+          id,
+          currentUser?.id,
+          profile?.partner_id
+        );
+      }
+      showToast('Countdown removed', 'info');
+    } catch (err) {
+      showToast(formatAppError(err), 'error', 3600);
+    }
+  };
+
   const handleSendDailyRitual = async (customText?: string) => {
     if (!currentUser?.id || !profile?.partner_id || ritualSending) {
       if (!profile?.partner_id) {
@@ -606,6 +819,12 @@ export default function HomeScreen() {
           is_read: false,
           created_at: new Date().toISOString(),
         });
+        recordDemoCheckin({
+          ritualType: ritualInfo.key,
+          mood: myMood,
+          needToday: activeNeedToday,
+          note: textToSend,
+        });
       } else {
         await apiSendMessage({
           senderId: currentUser.id,
@@ -614,6 +833,15 @@ export default function HomeScreen() {
           senderName: profile?.name || currentUser?.name,
           partnerPublicKey: profile?.partner_public_key,
         });
+        await recordEngagementCheckin({
+          userId: currentUser.id,
+          partnerId: profile.partner_id,
+          ritualType: ritualInfo.key,
+          mood: myMood,
+          needToday: activeNeedToday,
+          note: textToSend,
+          senderName: profile?.name || currentUser?.name,
+        }).catch(() => {});
       }
       setRitualInput('');
       setRitualSentKey(ritualInfo.key);
@@ -624,7 +852,7 @@ export default function HomeScreen() {
       }
       showToast(`Sent to ${profile?.partner_name || 'partner'}`, 'love');
     } catch (e: any) {
-      showToast(formatSupabaseError(e), 'error', 4000);
+      showToast(formatAppError(e), 'error', 4000);
     } finally {
       setRitualSending(false);
     }
@@ -785,6 +1013,25 @@ export default function HomeScreen() {
                     <Text style={styles.sanctuaryMoodText}>
                       {cleanPartnerMood}
                     </Text>
+                  </View>
+                ) : null}
+
+                {partnerNeedToday || partnerLoveLanguage ? (
+                  <View style={styles.partnerKeepsakeRow}>
+                    {partnerNeedToday ? (
+                      <View style={styles.partnerKeepsakePill}>
+                        <Text style={styles.partnerKeepsakeText}>
+                          Needs: {partnerNeedToday}
+                        </Text>
+                      </View>
+                    ) : null}
+                    {partnerLoveLanguage ? (
+                      <View style={styles.partnerKeepsakePill}>
+                        <Text style={styles.partnerKeepsakeText}>
+                          {partnerLoveLanguage}
+                        </Text>
+                      </View>
+                    ) : null}
                   </View>
                 ) : null}
 
@@ -990,6 +1237,109 @@ export default function HomeScreen() {
               );
             })}
           </ScrollView>
+
+          <Text style={[styles.eyebrow, { marginTop: 14 }]}>WHAT I NEED TODAY</Text>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.moodScroll}
+          >
+            {NEED_TODAY_OPTIONS.map((option) => {
+              const active = activeNeedToday === option;
+              return (
+                <TouchableOpacity
+                  key={option}
+                  style={[styles.needChip, active && styles.needChipActive]}
+                  onPress={() => handleSelectNeedToday(option)}
+                  activeOpacity={0.8}
+                >
+                  <Text
+                    style={[
+                      styles.needChipText,
+                      active && styles.needChipTextActive,
+                    ]}
+                  >
+                    {option}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+        </View>
+
+        {/* Daily Rhythm & Streak Card */}
+        <View style={styles.streakCard}>
+          <View style={styles.streakTopRow}>
+            <View style={styles.streakLeft}>
+              <View style={styles.flameCircle}>
+                <Flame
+                  size={16}
+                  color={THEME.colors.brand}
+                  fill={
+                    (activeStreak?.current_streak || 0) > 0
+                      ? THEME.colors.accentSoft
+                      : 'transparent'
+                  }
+                />
+              </View>
+              <View>
+                <Text style={styles.eyebrow}>DAILY RHYTHM</Text>
+                <Text style={styles.streakTitle}>
+                  {activeStreak?.current_streak || 0}{' '}
+                  {(activeStreak?.current_streak || 0) === 1 ? 'day' : 'days'} together
+                </Text>
+              </View>
+            </View>
+            <View style={styles.streakRightMeta}>
+              <Text style={styles.streakSubMeta}>
+                Best {activeStreak?.longest_streak || 0}d
+              </Text>
+              {activeLoveLanguage ? (
+                <Text style={styles.loveLangTag} numberOfLines={1}>
+                  {activeLoveLanguage}
+                </Text>
+              ) : null}
+            </View>
+          </View>
+
+          <View style={styles.rhythmDotsRow}>
+            {(
+              [
+                { label: 'Check-in', done: dailySummary.checkinDone },
+                { label: 'Prompt', done: dailySummary.promptDone },
+                { label: 'Pulse / Play', done: dailySummary.pulseOrPlayDone },
+              ] as const
+            ).map((step) => (
+              <View key={step.label} style={styles.rhythmDotCell}>
+                <View
+                  style={[
+                    styles.rhythmDot,
+                    step.done && styles.rhythmDotDone,
+                  ]}
+                >
+                  {step.done ? (
+                    <Check size={10} color="#FFFFFF" strokeWidth={2.5} />
+                  ) : null}
+                </View>
+                <Text
+                  style={[
+                    styles.rhythmDotLabel,
+                    step.done && styles.rhythmDotLabelDone,
+                  ]}
+                >
+                  {step.label}
+                </Text>
+              </View>
+            ))}
+          </View>
+
+          <Text style={styles.partnerRhythmStatus}>
+            {profile?.partner_id
+              ? dailySummary.partnerCheckedIn
+                ? `${profile?.partner_name || 'Your partner'} checked in today`
+                : `Waiting for ${profile?.partner_name || 'your partner'}'s check-in today`
+              : 'Pair with your partner to grow a shared daily streak'}
+          </Text>
         </View>
 
         {/* Daily Ritual Card */}
@@ -1168,7 +1518,7 @@ export default function HomeScreen() {
                 <TouchableOpacity
                   style={[
                     styles.likePill,
-                    likedPostIds[latestFeaturedPost.id] && styles.likePillActive,
+                    isPostLiked(latestFeaturedPost.id) && styles.likePillActive,
                   ]}
                   onPress={() => handleLikePost(latestFeaturedPost.id)}
                   activeOpacity={0.75}
@@ -1176,12 +1526,12 @@ export default function HomeScreen() {
                   <Heart
                     size={13}
                     color={
-                      likedPostIds[latestFeaturedPost.id]
+                      isPostLiked(latestFeaturedPost.id)
                         ? THEME.colors.accent
                         : THEME.colors.inkSecondary
                     }
                     fill={
-                      likedPostIds[latestFeaturedPost.id]
+                      isPostLiked(latestFeaturedPost.id)
                         ? THEME.colors.accent
                         : 'transparent'
                     }
@@ -1189,12 +1539,12 @@ export default function HomeScreen() {
                   <Text
                     style={[
                       styles.likePillText,
-                      likedPostIds[latestFeaturedPost.id] && {
+                      isPostLiked(latestFeaturedPost.id) && {
                         color: THEME.colors.accent,
                       },
                     ]}
                   >
-                    {likedPostIds[latestFeaturedPost.id] ? 'Saved' : 'Like'}
+                    {isPostLiked(latestFeaturedPost.id) ? 'Saved' : 'Like'}
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -1278,6 +1628,70 @@ export default function HomeScreen() {
           ) : null}
         </View>
 
+        {/* Shared Countdowns */}
+        <View style={styles.sectionBlock}>
+          <View style={styles.momentsHeader}>
+            <Text style={styles.sectionTitle}>Shared Countdowns</Text>
+            <TouchableOpacity
+              onPress={() => setShowCountdownModal(true)}
+              style={styles.momentsAddBtn}
+              activeOpacity={0.75}
+            >
+              <Plus size={13} color={THEME.colors.brand} />
+              <Text style={styles.momentsAddText}>Add date</Text>
+            </TouchableOpacity>
+          </View>
+
+          {activeCountdowns.length === 0 ? (
+            <TouchableOpacity
+              style={styles.emptyCountdownCard}
+              onPress={() => setShowCountdownModal(true)}
+              activeOpacity={0.82}
+            >
+              <CalendarDays size={17} color={THEME.colors.brand} />
+              <Text style={styles.emptyCountdownText}>
+                Add upcoming trips, anniversaries, or milestones to count down
+                together.
+              </Text>
+            </TouchableOpacity>
+          ) : (
+            <View style={{ gap: 9 }}>
+              {activeCountdowns.slice(0, 4).map((cd) => {
+                const target = new Date(cd.target_date);
+                const daysLeft = Number.isNaN(target.getTime())
+                  ? 0
+                  : Math.max(0, differenceInDays(target, now));
+                return (
+                  <View key={cd.id} style={styles.countdownRow}>
+                    <View style={styles.countdownDaysBadge}>
+                      <Text style={styles.countdownDaysNum}>{daysLeft}</Text>
+                      <Text style={styles.countdownDaysLbl}>
+                        {daysLeft === 1 ? 'day' : 'days'}
+                      </Text>
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.countdownTitle}>{cd.title}</Text>
+                      <Text style={styles.countdownMeta}>
+                        {cd.category} ·{' '}
+                        {Number.isNaN(target.getTime())
+                          ? cd.target_date
+                          : format(target, 'MMM d, yyyy')}
+                      </Text>
+                    </View>
+                    <TouchableOpacity
+                      onPress={() => handleDeleteCountdown(cd.id)}
+                      hitSlop={10}
+                      style={{ padding: 6 }}
+                    >
+                      <Trash2 size={14} color={THEME.colors.inkMuted} />
+                    </TouchableOpacity>
+                  </View>
+                );
+              })}
+            </View>
+          )}
+        </View>
+
         {/* Explore Together Card */}
         <View style={styles.exploreCard}>
           <TouchableOpacity
@@ -1289,8 +1703,10 @@ export default function HomeScreen() {
               <Layers size={18} color={THEME.colors.ink} strokeWidth={1.85} />
             </View>
             <View style={styles.deckTextWrap}>
-              <Text style={styles.deckTitle}>Conversation Deck</Text>
-              <Text style={styles.deckSubtitle}>40 curated prompts for two</Text>
+              <Text style={styles.deckTitle}>Couple Games & Deck</Text>
+              <Text style={styles.deckSubtitle}>
+                4 interactive games & 40-prompt deck
+              </Text>
             </View>
             <ChevronRight size={18} color={THEME.colors.inkMuted} />
           </TouchableOpacity>
@@ -1313,6 +1729,102 @@ export default function HomeScreen() {
           </TouchableOpacity>
         </View>
       </ScrollView>
+
+      {/* Add Countdown Modal */}
+      <Modal
+        visible={showCountdownModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowCountdownModal(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.countdownModalCard}>
+            <View style={styles.countdownModalHeader}>
+              <Text style={styles.countdownModalTitle}>New Countdown</Text>
+              <TouchableOpacity
+                onPress={() => setShowCountdownModal(false)}
+                style={styles.countdownModalClose}
+              >
+                <X size={16} color={THEME.colors.ink} />
+              </TouchableOpacity>
+            </View>
+
+            <TextInput
+              style={styles.countdownModalInput}
+              placeholder="e.g. Autumn flight to Lisbon"
+              placeholderTextColor={THEME.colors.inkMuted}
+              value={countdownTitle}
+              onChangeText={setCountdownTitle}
+            />
+
+            <View style={styles.countdownCatRow}>
+              {(['Trip', 'Anniversary', 'Reunion', 'Milestone'] as const).map(
+                (cat) => {
+                  const active = countdownCategory === cat;
+                  return (
+                    <TouchableOpacity
+                      key={cat}
+                      onPress={() => setCountdownCategory(cat)}
+                      style={[
+                        styles.countdownCatChip,
+                        active && styles.countdownCatChipActive,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.countdownCatText,
+                          active && styles.countdownCatTextActive,
+                        ]}
+                      >
+                        {cat}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                }
+              )}
+            </View>
+
+            <Calendar
+              minDate={format(now, 'yyyy-MM-dd')}
+              onDayPress={(day: any) => setCountdownDateStr(day.dateString)}
+              markedDates={
+                countdownDateStr
+                  ? {
+                      [countdownDateStr]: {
+                        selected: true,
+                        selectedColor: THEME.colors.brand,
+                      },
+                    }
+                  : {}
+              }
+              theme={{
+                backgroundColor: THEME.colors.surface,
+                calendarBackground: THEME.colors.surface,
+                todayTextColor: THEME.colors.brand,
+                arrowColor: THEME.colors.ink,
+                dayTextColor: THEME.colors.ink,
+                monthTextColor: THEME.colors.ink,
+              }}
+            />
+
+            <TouchableOpacity
+              style={[
+                styles.countdownSaveBtn,
+                (!countdownTitle.trim() || !countdownDateStr || savingCountdown) && {
+                  opacity: 0.5,
+                },
+              ]}
+              onPress={handleAddCountdown}
+              disabled={!countdownTitle.trim() || !countdownDateStr || savingCountdown}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.countdownSaveText}>
+                {savingCountdown ? 'Saving...' : 'Save countdown'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -2327,5 +2839,289 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     color: THEME.colors.inkSecondary,
     marginTop: 2,
+  },
+  partnerKeepsakeRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: 6,
+    marginTop: 8,
+  },
+  partnerKeepsakePill: {
+    backgroundColor: THEME.colors.surfaceWarm,
+    borderWidth: 1,
+    borderColor: THEME.colors.borderStrong,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: THEME.radii.pill,
+  },
+  partnerKeepsakeText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: THEME.colors.brand,
+  },
+  needChip: {
+    backgroundColor: THEME.colors.surfaceWarm,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
+    paddingHorizontal: 13,
+    paddingVertical: 7,
+    borderRadius: THEME.radii.pill,
+  },
+  needChipActive: {
+    backgroundColor: THEME.colors.brand,
+    borderColor: THEME.colors.brand,
+  },
+  needChipText: {
+    fontSize: 12,
+    fontWeight: '500',
+    color: THEME.colors.ink,
+  },
+  needChipTextActive: {
+    color: '#FFFFFF',
+    fontWeight: '600',
+  },
+  streakCard: {
+    backgroundColor: THEME.colors.surface,
+    borderRadius: THEME.radii.card,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
+    padding: 16,
+    marginBottom: 16,
+    ...THEME.shadow.card,
+  },
+  streakTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    marginBottom: 14,
+  },
+  streakLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  flameCircle: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    backgroundColor: THEME.colors.accentSoft,
+    borderWidth: 1,
+    borderColor: THEME.colors.borderStrong,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  streakTitle: {
+    fontFamily: THEME.fonts.serif,
+    fontSize: 18,
+    fontWeight: '600',
+    color: THEME.colors.ink,
+    marginTop: 1,
+  },
+  streakRightMeta: {
+    alignItems: 'flex-end',
+    maxWidth: 150,
+  },
+  streakSubMeta: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: THEME.colors.inkSecondary,
+  },
+  loveLangTag: {
+    fontSize: 10.5,
+    fontWeight: '600',
+    color: THEME.colors.brand,
+    marginTop: 2,
+  },
+  rhythmDotsRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 10,
+  },
+  rhythmDotCell: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: THEME.colors.bg,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
+    borderRadius: THEME.radii.pill,
+    paddingVertical: 8,
+    paddingHorizontal: 8,
+  },
+  rhythmDot: {
+    width: 17,
+    height: 17,
+    borderRadius: 8.5,
+    borderWidth: 1.5,
+    borderColor: THEME.colors.borderStrong,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: THEME.colors.surface,
+  },
+  rhythmDotDone: {
+    backgroundColor: THEME.colors.brand,
+    borderColor: THEME.colors.brand,
+  },
+  rhythmDotLabel: {
+    fontSize: 11,
+    fontWeight: '500',
+    color: THEME.colors.inkSecondary,
+  },
+  rhythmDotLabelDone: {
+    color: THEME.colors.ink,
+    fontWeight: '600',
+  },
+  partnerRhythmStatus: {
+    fontSize: 11.5,
+    color: THEME.colors.inkMuted,
+    textAlign: 'center',
+    fontWeight: '500',
+  },
+  emptyCountdownCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: THEME.colors.surface,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
+    borderRadius: THEME.radii.card,
+    padding: 15,
+    ...THEME.shadow.card,
+  },
+  emptyCountdownText: {
+    flex: 1,
+    fontSize: 12.5,
+    color: THEME.colors.inkSecondary,
+    lineHeight: 18,
+  },
+  countdownRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: THEME.colors.surface,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
+    borderRadius: THEME.radii.card,
+    padding: 13,
+    ...THEME.shadow.card,
+  },
+  countdownDaysBadge: {
+    minWidth: 52,
+    paddingVertical: 7,
+    paddingHorizontal: 8,
+    borderRadius: 12,
+    backgroundColor: THEME.colors.surfaceWarm,
+    borderWidth: 1,
+    borderColor: THEME.colors.borderStrong,
+    alignItems: 'center',
+  },
+  countdownDaysNum: {
+    fontFamily: THEME.fonts.serif,
+    fontSize: 18,
+    fontWeight: '600',
+    color: THEME.colors.brand,
+  },
+  countdownDaysLbl: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: THEME.colors.inkSecondary,
+  },
+  countdownTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: THEME.colors.ink,
+  },
+  countdownMeta: {
+    fontSize: 11.5,
+    color: THEME.colors.inkSecondary,
+    marginTop: 2,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(42, 28, 32, 0.45)',
+    justifyContent: 'center',
+    padding: 18,
+  },
+  countdownModalCard: {
+    backgroundColor: THEME.colors.surface,
+    borderWidth: 1,
+    borderColor: THEME.colors.borderStrong,
+    borderRadius: THEME.radii.card,
+    padding: 18,
+    ...THEME.shadow.elevated,
+  },
+  countdownModalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+  },
+  countdownModalTitle: {
+    fontFamily: THEME.fonts.serif,
+    fontSize: 19,
+    fontWeight: '600',
+    color: THEME.colors.ink,
+  },
+  countdownModalClose: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: THEME.colors.surfaceMuted,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  countdownModalInput: {
+    backgroundColor: THEME.colors.surfaceMuted,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
+    borderRadius: THEME.radii.control,
+    paddingHorizontal: 13,
+    paddingVertical: 10,
+    fontSize: 14,
+    color: THEME.colors.ink,
+    marginBottom: 10,
+  },
+  countdownCatRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 7,
+    marginBottom: 10,
+  },
+  countdownCatChip: {
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: THEME.radii.pill,
+    backgroundColor: THEME.colors.surfaceMuted,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
+  },
+  countdownCatChipActive: {
+    backgroundColor: THEME.colors.brand,
+    borderColor: THEME.colors.brand,
+  },
+  countdownCatText: {
+    fontSize: 11.5,
+    fontWeight: '500',
+    color: THEME.colors.inkSecondary,
+  },
+  countdownCatTextActive: {
+    color: '#FFFFFF',
+    fontWeight: '600',
+  },
+  countdownSaveBtn: {
+    backgroundColor: THEME.colors.brand,
+    borderRadius: THEME.radii.pill,
+    paddingVertical: 13,
+    alignItems: 'center',
+    marginTop: 12,
+  },
+  countdownSaveText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '600',
   },
 });

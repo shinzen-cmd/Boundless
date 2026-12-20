@@ -63,7 +63,13 @@
     "start": "expo start",
     "android": "expo run:android",
     "ios": "expo run:ios",
-    "web": "expo start --web"
+    "web": "expo start --web",
+    "typecheck": "node ./node_modules/typescript/bin/tsc --noEmit",
+    "check:editorial": "node scripts/check-editorial.mjs",
+    "build:web-promo": "node web-promo/build.mjs",
+    "test": "node --import ./tests/ts-loader.mjs --test tests/unit",
+    "test:e2e:supabase": "node --import ./tests/ts-loader.mjs --test tests/e2e",
+    "verify:all": "npm run typecheck && npm run check:editorial && npm run build:web-promo && npm test && npm run test:e2e:supabase"
   },
   "private": true
 }

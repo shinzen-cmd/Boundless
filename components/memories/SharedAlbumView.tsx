@@ -35,8 +35,8 @@ import {
   apiUpdateAlbumPhoto,
   apiDeleteAlbumPhoto,
   apiUploadFile,
-  formatSupabaseError,
 } from '../../lib/supabase/api';
+import { formatAppError } from '../../lib/errors';
 import { useDemoStore, DemoAlbumPhoto } from '../../stores/useDemoStore';
 import { THEME } from '../../constants/theme';
 import { showToast } from '../ui/Toast';
@@ -117,7 +117,7 @@ export function SharedAlbumView() {
         setShowAddModal(true);
       }
     } catch (e: any) {
-      Alert.alert('Photo Picker Error', e?.message || 'Could not pick photo.');
+      showToast(formatAppError(e, 'media'), 'error', 4000);
     }
   };
 
@@ -161,7 +161,7 @@ export function SharedAlbumView() {
       refetch();
       showToast('Added to Shared Album', 'success');
     } catch (e: any) {
-      Alert.alert('Upload Failed', formatSupabaseError(e));
+      showToast(formatAppError(e, 'storage'), 'error', 4000);
     } finally {
       setUploading(false);
     }
@@ -184,7 +184,7 @@ export function SharedAlbumView() {
     );
     apiUpdateAlbumPhoto(photo.id, { is_favorite: nextVal })
       .then(() => refetch())
-      .catch(() => {});
+      .catch((e) => showToast(formatAppError(e), 'error', 3600));
   };
 
   const handleToggleYearbook = async (photo: any) => {
@@ -208,7 +208,7 @@ export function SharedAlbumView() {
     );
     apiUpdateAlbumPhoto(photo.id, { in_yearbook: nextVal })
       .then(() => refetch())
-      .catch(() => {});
+      .catch((e) => showToast(formatAppError(e), 'error', 3600));
   };
 
   const handleDeletePhoto = async (photo: any) => {
@@ -224,7 +224,7 @@ export function SharedAlbumView() {
       refetch();
       showToast('Photo removed', 'info');
     } catch (e: any) {
-      Alert.alert('Remove Failed', formatSupabaseError(e));
+      showToast(formatAppError(e), 'error', 4000);
     }
   };
 

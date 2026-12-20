@@ -1,105 +1,104 @@
 /**
- * Boundless 2.0 - Clean, Warm & Romantic Light Color Palette
- * Matches original Boundless prototype
+ * Boundless — Warm Porcelain & Dusty Rose Editorial Color Palette
  */
 
 export const Colors = {
-  // Primary - Warm Coral & Rose tones
+  // Primary - Dusty Rose tones
   primary: {
-    50: '#FFF5F5',
-    100: '#FED7D7',
-    200: '#FEB2B2',
-    300: '#FFA3A3',
-    400: '#FF8585',
-    500: '#FF6B6B', // Primary Coral
-    600: '#E05555', // Primary Pressed
-    700: '#C53030', // Primary Deep
-    800: '#9B2C2C',
-    900: '#742A2A',
-    DEFAULT: '#FF6B6B',
+    50: '#FDF8F8',
+    100: '#FAE9EE',
+    200: '#F5E6EA',
+    300: '#EED9DF',
+    400: '#DFC1CA',
+    500: '#BD5568', // Primary Dusty Rose
+    600: '#9D3F51', // Primary Pressed
+    700: '#883444', // Primary Deep
+    800: '#6D2735',
+    900: '#4A2530',
+    DEFAULT: '#BD5568',
   },
 
-  // Backgrounds - Clean, warm off-white canvas
+  // Backgrounds - Warm porcelain canvas
   background: {
-    primary: '#FAFAFA',   // Clean warm off-white canvas
-    secondary: '#F5F5F5', // Soft gray layer
-    tertiary: '#FFFFFF',  // Elevated sections
-    subtle: '#F0F0F0',    // Subtle surface contrast
-    DEFAULT: '#FAFAFA',
+    primary: '#FDF8F8',   // Warm porcelain canvas
+    secondary: '#F9EAEF', // Pressed-rose blush layer
+    tertiary: '#FFFFFF',  // Elevated white cards
+    subtle: '#F5E6EA',    // Muted blush chips
+    DEFAULT: '#FDF8F8',
   },
 
-  // Surfaces - Crisp white cards, modals, and blush containers
+  // Surfaces - Porcelain cards, modals, and blush containers
   surface: {
     card: '#FFFFFF',
     cardElevated: '#FFFFFF',
-    cardHighlight: '#FFF5F5',
-    input: '#F9F9F9',
+    cardHighlight: '#F9EAEF',
+    input: '#F5E6EA',
     modal: '#FFFFFF',
-    border: '#FED7D7',
-    borderLight: '#FCA5A5',
-    divider: '#FED7D7',
+    border: '#EED9DF',
+    borderLight: '#DFC1CA',
+    divider: '#EED9DF',
     DEFAULT: '#FFFFFF',
   },
 
-  // Text - Charcoal & crisp neutral hierarchy
+  // Text - Rose-espresso & mauve-taupe hierarchy
   text: {
-    primary: '#1A1A1A',   // Deep charcoal
-    secondary: '#6B7280', // Slate gray
-    muted: '#9CA3AF',     // Soft placeholder / helper
-    subtle: '#9CA3AF',    // Faded text
-    inverse: '#FAFAFA',   // Light text
-    accent: '#FF6B6B',    // Coral highlight text
-    DEFAULT: '#1A1A1A',
+    primary: '#2A1C20',   // Deep rose-espresso
+    secondary: '#755E64', // Dusty mauve-taupe
+    muted: '#A69096',     // Soft rose-stone
+    subtle: '#A69096',    // Faded text
+    inverse: '#FDF8F8',   // Light porcelain text
+    accent: '#BD5568',    // Dusty rose highlight text
+    DEFAULT: '#2A1C20',
   },
 
   // Accents - Warm romantic tones
   accent: {
-    coral: '#FF6B6B',
-    deepCoral: '#C53030',
-    blush: '#FFF5F5',
-    roseBorder: '#FED7D7',
-    roseGold: '#E8A598',
-    softPink: '#F8B4D9',
-    champagne: '#F7E7CE',
-    lavender: '#C084FC',
-    gold: '#F59E0B',
-    crimson: '#FF6B6B',
+    coral: '#BD5568',
+    deepCoral: '#9D3F51',
+    blush: '#F9EAEF',
+    roseBorder: '#EED9DF',
+    roseGold: '#CA5E73',
+    softPink: '#FAE9EE',
+    champagne: '#F5E6EA',
+    lavender: '#A69096',
+    gold: '#BD5568',
+    crimson: '#B83B4A',
   },
 
   // Status indicators
   status: {
-    success: '#22C55E',
-    successBg: '#F0FDF4',
-    error: '#EF4444',
-    errorBg: '#FEF2F2',
-    warning: '#F59E0B',
-    warningBg: '#FFFBEB',
-    info: '#38BDF8',
-    infoBg: '#F0F9FF',
+    success: '#3B8462',
+    successBg: '#ECF5F0',
+    error: '#B83B4A',
+    errorBg: '#FCEBEE',
+    warning: '#9D3F51',
+    warningBg: '#F9EAEF',
+    info: '#755E64',
+    infoBg: '#F5E6EA',
   },
 
   // Linear Gradient Presets for expo-linear-gradient
   gradients: {
     // Primary romantic actions & buttons
-    romanticHero: ['#FF6B6B', '#E05555', '#C53030'] as const,
-    passionRed: ['#FF6B6B', '#E05555'] as const,
+    romanticHero: ['#CA5E73', '#BD5568', '#9D3F51'] as const,
+    passionRed: ['#CA5E73', '#A84256'] as const,
 
-    // Rich warm light background gradients
-    darkRomantic: ['#FFF0F0', '#FAFAFA'] as const,
-    intimateGaze: ['#FFF5F5', '#FAFAFA', '#FAFAFA'] as const,
+    // Warm porcelain & blush background gradients
+    darkRomantic: ['#FFF9FA', '#F9E6EC', '#FDF8F8'] as const,
+    intimateGaze: ['#FDF8F8', '#F9EAEF', '#FDF8F8'] as const,
 
     // Surface & card gradients
-    cardDark: ['#FFFFFF', '#FFF5F5'] as const,
-    cardElevated: ['#FFFFFF', '#FFF5F5'] as const,
+    cardDark: ['#FFFFFF', '#F9EAEF'] as const,
+    cardElevated: ['#FFFFFF', '#F9EAEF'] as const,
 
-    // Accents & luxury effects
-    roseGoldShimmer: ['#F8B4D9', '#E8A598', '#D48174'] as const,
-    champagneGlow: ['#F7E7CE', '#E8A598'] as const,
+    // Accents & stationery shimmer
+    roseGoldShimmer: ['#FAE9EE', '#F9EAEF', '#EED9DF'] as const,
+    champagneGlow: ['#FFF9FA', '#F8E7EC'] as const,
 
     // Subtle ambient overlays
-    softRoseGlow: ['rgba(255, 107, 107, 0.15)', 'rgba(255, 107, 107, 0)'] as const,
-    darkVignette: ['rgba(250, 250, 250, 0)', 'rgba(250, 250, 250, 0.95)'] as const,
-    glassOverlay: ['rgba(255, 255, 255, 0.9)', 'rgba(255, 255, 255, 0.6)'] as const,
+    softRoseGlow: ['rgba(189, 85, 104, 0.14)', 'rgba(189, 85, 104, 0)'] as const,
+    darkVignette: ['rgba(253, 248, 248, 0)', 'rgba(253, 248, 248, 0.95)'] as const,
+    glassOverlay: ['rgba(255, 255, 255, 0.92)', 'rgba(253, 248, 248, 0.72)'] as const,
   },
 } as const;
 

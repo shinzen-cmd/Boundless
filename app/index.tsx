@@ -9,6 +9,7 @@ import {
 } from '../utils/notifications';
 import { THEME } from '../constants/theme';
 import { DEMO_USER, DEMO_USER_VERSION } from '../utils/demoUser';
+import { formatAppError } from '../lib/errors';
 
 export default function Index() {
   const [loading, setLoading] = useState(true);
@@ -107,7 +108,7 @@ export default function Index() {
             .catch(() => {});
         }
       } catch (e) {
-        console.error('Splash init error:', e);
+        console.warn('Splash init error:', formatAppError(e));
         setUser(null);
       } finally {
         if (Platform.OS === 'web') {

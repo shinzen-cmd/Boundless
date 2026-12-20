@@ -14,7 +14,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Colors } from '../../constants/colors';
+import { THEME } from '../../constants/theme';
 
 export interface ButtonProps {
   title: string;
@@ -67,36 +67,34 @@ export const Button: React.FC<ButtonProps> = ({
 
   const handlePress = () => {
     if (disabled || loading) return;
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     if (onPress) onPress();
   };
 
-  // Size styles
   const sizeStyles = {
-    sm: 'px-3.5 py-2 rounded-xl min-h-[36px]',
-    md: 'px-5 py-3.5 rounded-2xl min-h-[48px]',
-    lg: 'px-6 py-4 rounded-2xl min-h-[56px]',
+    sm: 'px-3.5 py-2 rounded-full min-h-[36px]',
+    md: 'px-5 py-3.5 rounded-full min-h-[48px]',
+    lg: 'px-6 py-4 rounded-full min-h-[54px]',
   }[size];
 
   const textSizeStyles = {
-    sm: 'text-xs font-bold tracking-wide',
-    md: 'text-sm font-bold tracking-wider',
-    lg: 'text-base font-extrabold tracking-wide',
+    sm: 'text-xs font-semibold tracking-wide',
+    md: 'text-sm font-semibold tracking-wide',
+    lg: 'text-base font-semibold tracking-wide',
   }[size];
 
-  // Variant styles
   const variantContainerStyles = {
-    primary: 'shadow-lg shadow-rose-950/40 border border-rose-400/30 overflow-hidden',
-    secondary: 'bg-white/5 border border-white/10 active:bg-white/10',
-    ghost: 'bg-transparent border border-transparent active:bg-white/5',
-    danger: 'bg-rose-950/50 border border-rose-500/40 active:bg-rose-900/60 shadow-lg shadow-rose-950/30',
+    primary: 'border border-[#9D3F51]/20 overflow-hidden',
+    secondary: 'bg-[#F9EAEF] border border-[#DFC1CA] active:bg-[#F5E6EA]',
+    ghost: 'bg-transparent border border-transparent active:bg-[#F9EAEF]',
+    danger: 'bg-[#FCEBEE] border border-[#E8CDCD] active:bg-[#F9EAEF]',
   }[variant];
 
   const variantTextStyles = {
-    primary: 'text-white uppercase',
-    secondary: 'text-[#D8D2D4]',
-    ghost: 'text-rose-400',
-    danger: 'text-rose-300 font-bold',
+    primary: 'text-white',
+    secondary: 'text-[#2A1C20]',
+    ghost: 'text-[#BD5568]',
+    danger: 'text-[#B83B4A]',
   }[variant];
 
   const isPrimary = variant === 'primary';
@@ -108,24 +106,36 @@ export const Button: React.FC<ButtonProps> = ({
       onPressOut={handlePressOut}
       disabled={disabled || loading}
       style={[animatedStyle, style]}
-      className={`${fullWidth ? 'w-full' : ''} ${disabled ? 'opacity-40' : 'opacity-100'}`}
+      className={`${fullWidth ? 'w-full' : ''} ${disabled ? 'opacity-45' : 'opacity-100'}`}
     >
       <View
         className={`flex-row items-center justify-center ${sizeStyles} ${variantContainerStyles} ${className}`}
       >
         {isPrimary && (
           <LinearGradient
-            colors={[...Colors.gradients.romanticHero]}
+            colors={[...THEME.gradients.velvet]}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
-            className="absolute inset-0"
+            style={{
+              position: 'absolute',
+              top: 0,
+              right: 0,
+              bottom: 0,
+              left: 0,
+            }}
           />
         )}
 
         {loading ? (
           <ActivityIndicator
             size="small"
-            color={variant === 'ghost' ? Colors.primary[500] : '#FFFFFF'}
+            color={
+              variant === 'primary'
+                ? '#FFFFFF'
+                : variant === 'danger'
+                  ? THEME.colors.danger
+                  : THEME.colors.brand
+            }
           />
         ) : (
           <View className="flex-row items-center justify-center">

@@ -1,4 +1,16 @@
-export const DEMO_USER_VERSION = 3;
+import {
+  CoupleCountdownRecord,
+  CoupleStreakRecord,
+  DailyCheckinRecord,
+  getLocalDateKey,
+} from '../lib/engagement/streaks';
+import {
+  GameSessionRecord,
+  createInitialGameSession,
+  submitThisOrThatAnswers,
+} from '../lib/games/engine';
+
+export const DEMO_USER_VERSION = 4;
 
 export function stripEmojis(value?: string | null): string {
   if (!value) return '';
@@ -20,7 +32,11 @@ export const DEMO_USER = {
   partner_home_city: 'London',
   partner_timezone: 'Europe/London',
   partner_mood: 'Missing you',
+  partner_need_today: 'Quality time',
+  partner_love_language: 'Words of Affirmation',
   mood: 'Relaxed',
+  need_today: 'Reassurance',
+  love_language: 'Quality Time',
   home_city: 'Lahore',
   reunion_date: new Date(Date.now() + 14 * 86400000).toISOString(),
   anniversary_date: new Date(Date.now() - 412 * 86400000).toISOString(),
@@ -193,4 +209,95 @@ export const DEMO_ALBUM_PHOTOS = [
     in_yearbook: false,
     created_at: new Date(Date.now() - 86400000 * 4).toISOString(),
   },
+];
+
+export const DEMO_MOMENTS = [
+  {
+    id: 'demo-moment-1',
+    user_id: 'demo-partner-2',
+    text: 'Made warm cardamom tea and saved your favorite corner seat by the window.',
+    image_url:
+      'https://images.unsplash.com/photo-1518199266791-5375a83190b7?auto=format&fit=crop&w=900&q=80',
+    liked_by: ['demo-user-1'],
+    created_at: new Date(Date.now() - 1000 * 60 * 95).toISOString(),
+  },
+];
+
+const DEMO_TODAY_KEY = getLocalDateKey();
+
+export const DEMO_COUPLE_STREAK: CoupleStreakRecord = {
+  couple_key: 'demo-partner-2_demo-user-1',
+  user_one_id: 'demo-user-1',
+  user_two_id: 'demo-partner-2',
+  current_streak: 6,
+  longest_streak: 14,
+  last_completed_date: getLocalDateKey(new Date(Date.now() - 86400000)),
+  grace_expires_at: new Date(Date.now() + 18 * 3600000).toISOString(),
+  total_checkins: 28,
+  updated_at: new Date(Date.now() - 3600000 * 5).toISOString(),
+};
+
+export const DEMO_DAILY_CHECKINS: DailyCheckinRecord[] = [
+  {
+    id: 'demo-checkin-partner-today',
+    user_id: 'demo-partner-2',
+    partner_id: 'demo-user-1',
+    date_key: DEMO_TODAY_KEY,
+    ritual_type: 'morning',
+    mood: 'Missing you',
+    need_today: 'Quality time',
+    note: 'Thinking of you on the morning walk into work.',
+    created_at: new Date(Date.now() - 1000 * 60 * 120).toISOString(),
+  },
+];
+
+export const DEMO_COUNTDOWNS: CoupleCountdownRecord[] = [
+  {
+    id: 'demo-countdown-1',
+    user_id: 'demo-user-1',
+    partner_id: 'demo-partner-2',
+    title: 'London Reunion Weekend',
+    target_date: new Date(Date.now() + 14 * 86400000).toISOString(),
+    category: 'Reunion',
+    created_at: new Date(Date.now() - 86400000 * 10).toISOString(),
+  },
+  {
+    id: 'demo-countdown-2',
+    user_id: 'demo-partner-2',
+    partner_id: 'demo-user-1',
+    title: 'Second Anniversary',
+    target_date: new Date(Date.now() + 62 * 86400000).toISOString(),
+    category: 'Anniversary',
+    created_at: new Date(Date.now() - 86400000 * 20).toISOString(),
+  },
+];
+
+const demoThisOrThat = createInitialGameSession({
+  id: 'demo-game-tot-1',
+  createdBy: 'demo-partner-2',
+  partnerId: 'demo-user-1',
+  gameType: 'this_or_that',
+  seed: 42,
+});
+if (demoThisOrThat.state.kind === 'this_or_that') {
+  const preChoices: Record<string, 'A' | 'B'> = {};
+  demoThisOrThat.state.cardIds.forEach((cid, i) => {
+    preChoices[cid] = i % 2 === 0 ? 'A' : 'B';
+  });
+  demoThisOrThat.state = submitThisOrThatAnswers(
+    demoThisOrThat.state,
+    'demo-partner-2',
+    preChoices
+  );
+}
+
+export const DEMO_GAME_SESSIONS: GameSessionRecord[] = [
+  createInitialGameSession({
+    id: 'demo-game-grid-1',
+    createdBy: 'demo-user-1',
+    partnerId: 'demo-partner-2',
+    gameType: 'hearts_grid',
+    seed: 10,
+  }),
+  demoThisOrThat,
 ];
