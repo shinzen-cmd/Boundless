@@ -43,10 +43,10 @@ describe('lib/encryption/e2e — X25519 + XSalsa20-Poly1305', () => {
     assert.equal(decrypted, plaintext);
 
     const wrongKeyResult = decryptE2E(ciphertext, sharedEA);
-    assert.match(wrongKeyResult, /keys do not match/i);
+    assert.match(wrongKeyResult, /message unavailable right now/i);
 
     const missingKeyResult = decryptE2E(ciphertext, null);
-    assert.match(missingKeyResult, /waiting for key exchange/i);
+    assert.match(missingKeyResult, /message unavailable right now/i);
 
     assert.equal(decryptE2E('legacy plaintext note', sharedBA), 'legacy plaintext note');
   });

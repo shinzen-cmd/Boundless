@@ -1490,7 +1490,7 @@ export async function apiSendMessage(params: {
   if (error) throw new Error(formatAppError(error));
 
   let preview = 'New message';
-  if (usedE2EE) preview = 'New encrypted message';
+  if (usedE2EE) preview = 'Sent you a message';
   else if (params.text) preview = params.text;
   else if (params.imageUrl) preview = 'Sent a photo';
   else if (params.audioUrl) preview = 'Sent a voice note';

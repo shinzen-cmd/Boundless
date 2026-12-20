@@ -1,4 +1,4 @@
-﻿import CryptoJS from 'crypto-js';
+import CryptoJS from 'crypto-js';
 import nacl from 'tweetnacl';
 
 let ExpoCrypto: { getRandomBytes?: (byteCount: number) => Uint8Array } | null = null;
@@ -171,28 +171,28 @@ export function decryptE2E(
   if (!payload) return '';
   if (!isEncryptedPayload(payload)) return payload;
   if (!sharedSecret) {
-    return '[Encrypted message — waiting for key exchange]';
+    return 'Message unavailable right now';
   }
 
   try {
     const body = payload.slice(E2EE_PREFIX.length);
     const sepIdx = body.indexOf(':');
     if (sepIdx <= 0) {
-      return '[Encrypted message — malformed payload]';
+      return 'Message unavailable right now';
     }
     const nonce = base64ToBytes(body.slice(0, sepIdx));
     const boxed = base64ToBytes(body.slice(sepIdx + 1));
     if (nonce.length !== nacl.box.nonceLength) {
-      return '[Encrypted message — invalid nonce]';
+      return 'Message unavailable right now';
     }
 
     const opened = nacl.box.open.after(boxed, nonce, sharedSecret);
     if (!opened) {
-      return '[Encrypted message — keys do not match]';
+      return 'Message unavailable right now';
     }
     return bytesToUtf8(opened);
   } catch {
-    return '[Encrypted message — keys do not match]';
+    return 'Message unavailable right now';
   }
 }
 

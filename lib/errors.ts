@@ -435,7 +435,7 @@ function classifyAppErrorInternal(
     return {
       category: 'crypto',
       message:
-        'Encryption keys are still syncing with your partner. Re-open the app together to refresh.',
+        'Your private space is still syncing with your partner. Re-open the app together to refresh.',
       retryable: true,
       code,
     };
